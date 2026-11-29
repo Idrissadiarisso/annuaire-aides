@@ -3,7 +3,31 @@ import Link from 'next/link';
 import { supabase, Aide } from '@/lib/supabase';
 import { toCategorySlug } from '@/lib/taxonomy';
 
-type SearchParams = Promise<{ q?: string; region?: string; secteur?: string }>;
+type SearchParams = Promise<{
+  q?: string;
+  region?: string;
+  secteur?: string;
+  page?: string;
+}>;
+
+const ITEMS_PER_PAGE = 12;
+
+function cleanText(value?: string | null): string {
+  return value ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+function buildPageHref(
+  params: { q?: string; region?: string; secteur?: string },
+  page: number
+): string {
+  const search = new URLSearchParams();
+  if (params.q) search.set('q', params.q);
+  if (params.region) search.set('region', params.region);
+  if (params.secteur) search.set('secteur', params.secteur);
+  if (page > 1) search.set('page', String(page));
+  const queryString = search.toString();
+  return queryString ? `/?${queryString}` : '/';
+}
 
 function CatalogueSkeleton() {
   return (
@@ -18,7 +42,7 @@ function CatalogueSkeleton() {
       </section>
       <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3].map((n) => (
+          {[1, 2, 3, 4, 5, 6].map((n) => (
             <div
               key={n}
               className="h-64 bg-white rounded-2xl border border-slate-200/80 p-6 animate-pulse"
@@ -32,37 +56,53 @@ function CatalogueSkeleton() {
 
 async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
+  const q = cleanText(params.q);
+  const region = cleanText(params.region);
+  const secteur = cleanText(params.secteur);
+  const parsedPage = Number.parseInt(params.page || '1', 10);
+  const currentPage = Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
+
+  const from = (currentPage - 1) * ITEMS_PER_PAGE;
+  const to = from + ITEMS_PER_PAGE - 1;
+
   let query = supabase
     .from('aides')
-    .select('*')
+    .select('*', { count: 'exact' })
     .order('created_at', { ascending: false });
 
-  if (params.q) {
+  if (q) {
     query = query.or(
-      `titre_seo.ilike.%${params.q}%,meta_description.ilike.%${params.q}%`
+      `titre_seo.ilike.%${q}%,meta_description.ilike.%${q}%`
     );
   }
-  if (params.region) {
-    query = query.eq('region', params.region);
+  if (region) {
+    query = query.eq('region', region);
   }
-  if (params.secteur) {
-    query = query.eq('secteur', params.secteur);
+  if (secteur) {
+    query = query.eq('secteur', secteur);
   }
 
-  const { data: aides } = await query.limit(30);
+  const { data: aides, count } = await query.range(from, to);
+
   const { data: filtersData } = await supabase
     .from('aides')
     .select('region, secteur');
 
   const regions = Array.from(
-    new Set(filtersData?.map((i) => i.region).filter(Boolean))
+    new Set(
+      filtersData?.map((i) => cleanText(i.region)).filter(Boolean)
+    )
   ).sort();
   const secteurs = Array.from(
-    new Set(filtersData?.map((i) => i.secteur).filter(Boolean))
+    new Set(
+      filtersData?.map((i) => cleanText(i.secteur)).filter(Boolean)
+    )
   ).sort();
 
-  const hasFilters = Boolean(params.q || params.region || params.secteur);
+  const hasFilters = Boolean(q || region || secteur);
   const list = (aides as Aide[] | null) || [];
+  const totalCount = count ?? list.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
   return (
     <>
@@ -97,7 +137,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
                 id="q"
                 type="text"
                 name="q"
-                defaultValue={params.q || ''}
+                defaultValue={q}
                 placeholder="Mot-clé (eau, culture, mobilité...)"
                 className="w-full h-11 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition"
               />
@@ -110,7 +150,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
               <select
                 id="region"
                 name="region"
-                defaultValue={params.region || ''}
+                defaultValue={region}
                 className="w-full h-11 appearance-none bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl pl-3.5 pr-9 text-sm text-slate-800 outline-none transition cursor-pointer"
               >
                 <option value="">Tous les territoires</option>
@@ -142,7 +182,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
               <select
                 id="secteur"
                 name="secteur"
-                defaultValue={params.secteur || ''}
+                defaultValue={secteur}
                 className="w-full h-11 appearance-none bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl pl-3.5 pr-9 text-sm text-slate-800 outline-none transition cursor-pointer"
               >
                 <option value="">Tous les secteurs</option>
@@ -193,8 +233,8 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
         <div className="flex flex-wrap items-center justify-between gap-4 mb-7">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              {list.length}{' '}
-              {list.length > 1
+              {totalCount}{' '}
+              {totalCount > 1
                 ? 'dispositifs disponibles'
                 : 'dispositif disponible'}
             </h2>
@@ -232,54 +272,125 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {list.map((aide) => (
-              <Link
-                key={aide.id}
-                href={`/aide/${aide.slug}`}
-                className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 mb-4">
-                    <span className="inline-flex items-center text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">
-                      {aide.region}
-                    </span>
-                    <span className="inline-flex items-center text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md">
-                      {aide.secteur}
-                    </span>
-                  </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {list.map((aide) => {
+                const regionLabel = cleanText(aide.region) || 'France entière';
+                const secteurLabel = cleanText(aide.secteur) || 'Entreprises';
+                const titreLabel = cleanText(aide.titre_seo);
+                const descLabel = cleanText(aide.meta_description);
+                const montantLabel = cleanText(aide.montant_resume);
+                const financeursLabel =
+                  cleanText(aide.financeurs) || 'Financeur public';
 
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug mb-2.5">
-                    {aide.titre_seo}
-                  </h3>
+                return (
+                  <Link
+                    key={aide.id}
+                    href={`/aide/${aide.slug}`}
+                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-4">
+                        <span
+                          title={regionLabel}
+                          className="inline-flex items-center max-w-[150px] truncate text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md"
+                        >
+                          {regionLabel}
+                        </span>
+                        <span
+                          title={secteurLabel}
+                          className="inline-flex items-center max-w-[180px] truncate text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md"
+                        >
+                          {secteurLabel}
+                        </span>
+                      </div>
 
-                  <p className="text-slate-600 text-sm leading-relaxed line-clamp-2 mb-4">
-                    {aide.meta_description}
-                  </p>
+                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 mb-2.5">
+                        {titreLabel}
+                      </h3>
 
-                  {aide.montant_resume && (
-                    <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
-                        Montant &amp; prise en charge
+                      <p className="text-slate-600 text-sm leading-relaxed line-clamp-2 mb-4">
+                        {descLabel}
                       </p>
-                      <p className="text-xs font-medium text-emerald-950 line-clamp-2">
-                        {aide.montant_resume}
-                      </p>
+
+                      {montantLabel && (
+                        <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
+                            Montant &amp; prise en charge
+                          </p>
+                          <p className="text-xs font-medium text-emerald-950 line-clamp-2">
+                            {montantLabel}
+                          </p>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
-                  <span className="text-slate-500 font-medium truncate">
-                    {aide.financeurs || 'Financeur public'}
+                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                      <span
+                        title={financeursLabel}
+                        className="text-slate-500 font-medium truncate"
+                      >
+                        {financeursLabel}
+                      </span>
+                      <span className="text-blue-600 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
+                        Consulter →
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {totalPages > 1 && (
+              <nav
+                aria-label="Pagination des aides"
+                className="mt-10 flex items-center justify-center gap-4"
+              >
+                {currentPage > 1 ? (
+                  <Link
+                    href={buildPageHref(
+                      { q, region, secteur },
+                      currentPage - 1
+                    )}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    ← Précédent
+                  </Link>
+                ) : (
+                  <span className="rounded-xl border border-slate-200/60 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-400 cursor-not-allowed">
+                    ← Précédent
                   </span>
-                  <span className="text-blue-600 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
-                    Consulter →
+                )}
+
+                <span className="text-sm text-slate-600">
+                  Page{' '}
+                  <strong className="font-semibold text-slate-900">
+                    {currentPage}
+                  </strong>{' '}
+                  sur{' '}
+                  <strong className="font-semibold text-slate-900">
+                    {totalPages}
+                  </strong>
+                </span>
+
+                {currentPage < totalPages ? (
+                  <Link
+                    href={buildPageHref(
+                      { q, region, secteur },
+                      currentPage + 1
+                    )}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    Suivant →
+                  </Link>
+                ) : (
+                  <span className="rounded-xl border border-slate-200/60 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-400 cursor-not-allowed">
+                    Suivant →
                   </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+                )}
+              </nav>
+            )}
+          </>
         )}
       </section>
 
