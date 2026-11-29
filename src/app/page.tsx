@@ -1,69 +1,373 @@
-import Image from "next/image";
+﻿import { Suspense } from 'react';
+import Link from 'next/link';
+import { supabase, Aide } from '@/lib/supabase';
+import { toCategorySlug } from '@/lib/taxonomy';
 
-export default function Home() {
+type SearchParams = Promise<{ q?: string; region?: string; secteur?: string }>;
+
+function CatalogueSkeleton() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <>
+      <section className="relative overflow-hidden bg-white border-b border-slate-200/70 py-14 sm:py-20 px-4 sm:px-6">
+        <div className="max-w-4xl mx-auto text-center">
+          <div className="h-7 w-64 bg-blue-50 rounded-full mx-auto mb-6 animate-pulse" />
+          <div className="h-12 max-w-xl bg-slate-200/70 rounded-xl mx-auto mb-4 animate-pulse" />
+          <div className="h-6 max-w-md bg-slate-100 rounded-lg mx-auto mb-10 animate-pulse" />
+          <div className="h-16 bg-slate-100 rounded-2xl animate-pulse" />
+        </div>
+      </section>
+      <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-64 bg-white rounded-2xl border border-slate-200/80 p-6 animate-pulse"
+            />
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  let query = supabase
+    .from('aides')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (params.q) {
+    query = query.or(
+      `titre_seo.ilike.%${params.q}%,meta_description.ilike.%${params.q}%`
+    );
+  }
+  if (params.region) {
+    query = query.eq('region', params.region);
+  }
+  if (params.secteur) {
+    query = query.eq('secteur', params.secteur);
+  }
+
+  const { data: aides } = await query.limit(30);
+  const { data: filtersData } = await supabase
+    .from('aides')
+    .select('region, secteur');
+
+  const regions = Array.from(
+    new Set(filtersData?.map((i) => i.region).filter(Boolean))
+  ).sort();
+  const secteurs = Array.from(
+    new Set(filtersData?.map((i) => i.secteur).filter(Boolean))
+  ).sort();
+
+  const hasFilters = Boolean(params.q || params.region || params.secteur);
+  const list = (aides as Aide[] | null) || [];
+
+  return (
+    <>
+      {/* Hero & Barre de recherche */}
+      <section className="relative overflow-hidden bg-white border-b border-slate-200/70 py-14 sm:py-20 px-4 sm:px-6">
+        <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px] opacity-50 pointer-events-none" />
+
+        <div className="relative max-w-4xl mx-auto text-center">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 text-xs font-semibold mb-6">
+            <span className="h-2 w-2 rounded-full bg-blue-600" />
+            Subventions, prêts &amp; financements publics
+          </div>
+
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15] mb-4">
+            Trouvez les aides financières adaptées à votre projet
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+
+          <p className="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto mb-10">
+            Filtrez instantanément les dispositifs publics par mot-clé,
+            territoire et secteur d&apos;activité.
+          </p>
+
+          <form
+            method="GET"
+            className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200/90 shadow-xl shadow-slate-900/5 grid grid-cols-1 md:grid-cols-12 gap-2.5 text-left"
+          >
+            <div className="md:col-span-4">
+              <label className="sr-only" htmlFor="q">
+                Mot-clé
+              </label>
+              <input
+                id="q"
+                type="text"
+                name="q"
+                defaultValue={params.q || ''}
+                placeholder="Mot-clé (eau, culture, mobilité...)"
+                className="w-full h-11 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition"
+              />
+            </div>
+
+            <div className="md:col-span-3 relative">
+              <label className="sr-only" htmlFor="region">
+                Région ou territoire
+              </label>
+              <select
+                id="region"
+                name="region"
+                defaultValue={params.region || ''}
+                className="w-full h-11 appearance-none bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl pl-3.5 pr-9 text-sm text-slate-800 outline-none transition cursor-pointer"
+              >
+                <option value="">Tous les territoires</option>
+                {regions.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+              <svg
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </div>
+
+            <div className="md:col-span-3 relative">
+              <label className="sr-only" htmlFor="secteur">
+                Secteur
+              </label>
+              <select
+                id="secteur"
+                name="secteur"
+                defaultValue={params.secteur || ''}
+                className="w-full h-11 appearance-none bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl pl-3.5 pr-9 text-sm text-slate-800 outline-none transition cursor-pointer"
+              >
+                <option value="">Tous les secteurs</option>
+                {secteurs.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <svg
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </div>
+
+            <div className="md:col-span-2 flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 h-11 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl px-4 text-sm shadow-sm shadow-blue-600/20 transition cursor-pointer"
+              >
+                Filtrer
+              </button>
+              {hasFilters && (
+                <Link
+                  href="/"
+                  title="Réinitialiser les filtres"
+                  className="inline-flex h-11 items-center justify-center px-3 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-sm transition"
+                >
+                  ✕
+                </Link>
+              )}
+            </div>
+          </form>
+        </div>
+      </section>
+
+      {/* Liste des résultats */}
+      <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-7">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              {list.length}{' '}
+              {list.length > 1
+                ? 'dispositifs disponibles'
+                : 'dispositif disponible'}
+            </h2>
+            {hasFilters && (
+              <p className="text-sm text-slate-500 mt-0.5">
+                Résultats filtrés selon vos critères
+              </p>
+            )}
+          </div>
+
+          {hasFilters && (
+            <Link
+              href="/"
+              className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              Tout afficher
+            </Link>
+          )}
+        </div>
+
+        {list.length === 0 ? (
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-12 text-center">
+            <p className="text-slate-700 font-semibold mb-2">
+              Aucune aide ne correspond à ces critères
+            </p>
+            <p className="text-slate-500 text-sm mb-6">
+              Essayez d&apos;élargir votre recherche ou de réinitialiser les
+              filtres.
+            </p>
+            <Link
+              href="/"
+              className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition"
             >
-              Learning
-            </a>{" "}
-            center.
+              Réinitialiser la recherche
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {list.map((aide) => (
+              <Link
+                key={aide.id}
+                href={`/aide/${aide.slug}`}
+                className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
+                    <span className="inline-flex items-center text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">
+                      {aide.region}
+                    </span>
+                    <span className="inline-flex items-center text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md">
+                      {aide.secteur}
+                    </span>
+                  </div>
+
+                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug mb-2.5">
+                    {aide.titre_seo}
+                  </h3>
+
+                  <p className="text-slate-600 text-sm leading-relaxed line-clamp-2 mb-4">
+                    {aide.meta_description}
+                  </p>
+
+                  {aide.montant_resume && (
+                    <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
+                        Montant &amp; prise en charge
+                      </p>
+                      <p className="text-xs font-medium text-emerald-950 line-clamp-2">
+                        {aide.montant_resume}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-slate-500 font-medium truncate">
+                    {aide.financeurs || 'Financeur public'}
+                  </span>
+                  <span className="text-blue-600 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
+                    Consulter →
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Accès rapide SEO par territoire et secteur */}
+      {(regions.length > 0 || secteurs.length > 0) && (
+        <section className="max-w-6xl mx-auto pb-16 px-4 sm:px-6">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                Explorer par territoire
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {regions.map((r) => (
+                  <Link
+                    key={r}
+                    href={`/region/${toCategorySlug(r)}`}
+                    className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
+                  >
+                    {r}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                Explorer par secteur
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {secteurs.map((s) => (
+                  <Link
+                    key={s}
+                    href={`/secteur/${toCategorySlug(s)}`}
+                    className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
+                  >
+                    {s}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function HomePage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 selection:bg-blue-600 selection:text-white">
+      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
+              A+
+            </span>
+            <span className="font-bold tracking-tight text-slate-900 text-base">
+              Annuaire Aides
+            </span>
+          </Link>
+
+          <span className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+            Financements publics
+          </span>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <Suspense fallback={<CatalogueSkeleton />}>
+          <AidesExplorer searchParams={searchParams} />
+        </Suspense>
+      </main>
+
+      <footer className="bg-white border-t border-slate-200/80 py-8 px-4 sm:px-6 text-sm text-slate-500">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="font-medium text-slate-700">
+            Annuaire Aides — Répertoire des financements publics
+          </p>
+          <p className="text-xs">
+            Vérifiez toujours les conditions finales auprès de l&apos;organisme
+            instructeur.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </footer>
     </div>
   );
 }
