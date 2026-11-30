@@ -1,6 +1,6 @@
 ﻿import { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabase';
-import { toCategorySlug } from '@/lib/taxonomy';
+import { normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (
@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     new Set(items.map((i) => i.region).filter(Boolean))
   );
   const uniqueSecteurs = Array.from(
-    new Set(items.map((i) => i.secteur).filter(Boolean))
+    new Set(items.map((i) => normalizeSector(i.secteur)).filter(Boolean))
   );
 
   const regionUrls: MetadataRoute.Sitemap = uniqueRegions.map((region) => ({

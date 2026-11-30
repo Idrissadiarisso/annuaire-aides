@@ -1,7 +1,7 @@
 ﻿import { Suspense } from 'react';
 import Link from 'next/link';
 import { supabase, Aide } from '@/lib/supabase';
-import { toCategorySlug } from '@/lib/taxonomy';
+import { normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 
 type SearchParams = Promise<{
   q?: string;
@@ -62,27 +62,31 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   const parsedPage = Number.parseInt(params.page || '1', 10);
   const currentPage = Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
 
-  const from = (currentPage - 1) * ITEMS_PER_PAGE;
-  const to = from + ITEMS_PER_PAGE - 1;
-
-  let query = supabase
+  let baseQuery = supabase
     .from('aides')
-    .select('*', { count: 'exact' })
+    .select('*')
     .order('created_at', { ascending: false });
 
   if (q) {
-    query = query.or(
+    baseQuery = baseQuery.or(
       `titre_seo.ilike.%${q}%,meta_description.ilike.%${q}%`
     );
   }
   if (region) {
-    query = query.eq('region', region);
-  }
-  if (secteur) {
-    query = query.eq('secteur', secteur);
+    baseQuery = baseQuery.eq('region', region);
   }
 
-  const { data: aides, count } = await query.range(from, to);
+  const { data: allMatchingAides } = await baseQuery;
+  const filteredAides = ((allMatchingAides as Aide[] | null) || []).filter(
+    (aide) => {
+      if (!secteur) return true;
+      return normalizeSector(aide.secteur) === secteur;
+    }
+  );
+
+  const from = (currentPage - 1) * ITEMS_PER_PAGE;
+  const to = from + ITEMS_PER_PAGE;
+  const list = filteredAides.slice(from, to);
 
   const { data: filtersData } = await supabase
     .from('aides')
@@ -95,13 +99,14 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   ).sort();
   const secteurs = Array.from(
     new Set(
-      filtersData?.map((i) => cleanText(i.secteur)).filter(Boolean)
+      filtersData
+        ?.map((i) => normalizeSector(i.secteur))
+        .filter(Boolean)
     )
   ).sort();
 
   const hasFilters = Boolean(q || region || secteur);
-  const list = (aides as Aide[] | null) || [];
-  const totalCount = count ?? list.length;
+  const totalCount = filteredAides.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
   return (
@@ -276,7 +281,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {list.map((aide) => {
                 const regionLabel = cleanText(aide.region) || 'France entière';
-                const secteurLabel = cleanText(aide.secteur) || 'Entreprises';
+                const secteurLabel = normalizeSector(aide.secteur);
                 const titreLabel = cleanText(aide.titre_seo);
                 const descLabel = cleanText(aide.meta_description);
                 const montantLabel = cleanText(aide.montant_resume);
