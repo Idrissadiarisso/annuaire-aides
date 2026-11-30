@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   title: "Annuaire des Aides",
   description: "Découvrez les aides publiques, subventions et dispositifs disponibles par région et secteur.",
   verification: {
-    google: "SlFMUyMC5tts8XjMoMQGSEPXel2_Cr82fiSOu-ptKOo",
+    google: "8zFCq6jCrfXvSxfT4mTFiQ_rUL7jruUFJY7kzI0OQP8",
   },
 };
 
