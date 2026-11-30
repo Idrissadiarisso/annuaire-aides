@@ -5,6 +5,7 @@ import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { supabase, Aide } from '@/lib/supabase';
 import {
+  normalizeRegion,
   normalizeSector,
   resolveCategoryFromSlug,
   toCategorySlug,
@@ -18,7 +19,7 @@ async function getAllRegions(): Promise<string[]> {
 
   const { data } = await supabase.from('aides').select('region');
   return Array.from(
-    new Set((data || []).map((row) => row.region).filter(Boolean))
+    new Set((data || []).map((row) => normalizeRegion(row.region)).filter(Boolean))
   ).sort();
 }
 
@@ -29,10 +30,11 @@ async function getAidesByRegion(region: string): Promise<Aide[]> {
   const { data } = await supabase
     .from('aides')
     .select('*')
-    .eq('region', region)
     .order('created_at', { ascending: false });
 
-  return (data as Aide[] | null) || [];
+  return ((data as Aide[] | null) || []).filter(
+    (aide) => normalizeRegion(aide.region) === region
+  );
 }
 
 export async function generateStaticParams() {
@@ -83,15 +85,13 @@ function CategorySkeleton() {
   );
 }
 
-async function RegionContent({ params }: { params: PageParams }) {
-  const { slug } = await params;
-  const regions = await getAllRegions();
-  const region = resolveCategoryFromSlug(regions, slug);
-
-  if (!region) {
-    notFound();
-  }
-
+async function RegionContent({
+  region,
+  slug,
+}: {
+  region: string;
+  slug: string;
+}) {
   const aides = await getAidesByRegion(region);
 
   const breadcrumbJsonLd = {
@@ -159,6 +159,7 @@ async function RegionContent({ params }: { params: PageParams }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {aides.map((aide) => {
+            const regionLabel = normalizeRegion(aide.region);
             const secteurLabel = normalizeSector(aide.secteur);
 
             return (
@@ -170,7 +171,7 @@ async function RegionContent({ params }: { params: PageParams }) {
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-4">
                     <span className="inline-flex items-center text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">
-                      {aide.region}
+                      {regionLabel}
                     </span>
                     <span className="inline-flex items-center text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md">
                       {secteurLabel}
@@ -214,7 +215,15 @@ async function RegionContent({ params }: { params: PageParams }) {
   );
 }
 
-export default function RegionPage({ params }: { params: PageParams }) {
+export default async function RegionPage({ params }: { params: PageParams }) {
+  const { slug } = await params;
+  const regions = await getAllRegions();
+  const region = resolveCategoryFromSlug(regions, slug);
+
+  if (!region) {
+    notFound();
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
       <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
@@ -238,7 +247,7 @@ export default function RegionPage({ params }: { params: PageParams }) {
       </header>
 
       <Suspense fallback={<CategorySkeleton />}>
-        <RegionContent params={params} />
+        <RegionContent region={region} slug={slug} />
       </Suspense>
     </div>
   );

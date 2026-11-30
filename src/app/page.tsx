@@ -1,7 +1,11 @@
 ﻿import { Suspense } from 'react';
 import Link from 'next/link';
 import { supabase, Aide } from '@/lib/supabase';
-import { normalizeSector, toCategorySlug } from '@/lib/taxonomy';
+import {
+  normalizeRegion,
+  normalizeSector,
+  toCategorySlug,
+} from '@/lib/taxonomy';
 
 type SearchParams = Promise<{
   q?: string;
@@ -72,15 +76,13 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
       `titre_seo.ilike.%${q}%,meta_description.ilike.%${q}%`
     );
   }
-  if (region) {
-    baseQuery = baseQuery.eq('region', region);
-  }
 
   const { data: allMatchingAides } = await baseQuery;
   const filteredAides = ((allMatchingAides as Aide[] | null) || []).filter(
     (aide) => {
-      if (!secteur) return true;
-      return normalizeSector(aide.secteur) === secteur;
+      if (region && normalizeRegion(aide.region) !== region) return false;
+      if (secteur && normalizeSector(aide.secteur) !== secteur) return false;
+      return true;
     }
   );
 
@@ -94,7 +96,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
 
   const regions = Array.from(
     new Set(
-      filtersData?.map((i) => cleanText(i.region)).filter(Boolean)
+      filtersData?.map((i) => normalizeRegion(i.region)).filter(Boolean)
     )
   ).sort();
   const secteurs = Array.from(
@@ -280,7 +282,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {list.map((aide) => {
-                const regionLabel = cleanText(aide.region) || 'France entière';
+                const regionLabel = normalizeRegion(aide.region);
                 const secteurLabel = normalizeSector(aide.secteur);
                 const titreLabel = cleanText(aide.titre_seo);
                 const descLabel = cleanText(aide.meta_description);

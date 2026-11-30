@@ -5,7 +5,11 @@ import ReactMarkdown from 'react-markdown';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { supabase, Aide } from '@/lib/supabase';
-import { normalizeSector, toCategorySlug } from '@/lib/taxonomy';
+import {
+  normalizeRegion,
+  normalizeSector,
+  toCategorySlug,
+} from '@/lib/taxonomy';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -77,13 +81,8 @@ function FicheSkeleton() {
   );
 }
 
-async function AideDetailContent({ params }: { params: PageParams }) {
-  const { slug } = await params;
-  const currentAide = await getAideBySlug(slug);
-
-  if (!currentAide) notFound();
-
-  const regionLabel = currentAide.region || 'France entière';
+async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
+  const regionLabel = normalizeRegion(currentAide.region);
   const secteurLabel = normalizeSector(currentAide.secteur);
   const regionSlug = toCategorySlug(regionLabel);
   const secteurSlug = toCategorySlug(secteurLabel);
@@ -257,7 +256,7 @@ async function AideDetailContent({ params }: { params: PageParams }) {
                 className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-2xs hover:shadow-sm transition"
               >
                 <span className="text-[11px] font-semibold text-blue-600">
-                  {item.region || 'France entière'} • {normalizeSector(item.secteur)}
+                  {normalizeRegion(item.region)} • {normalizeSector(item.secteur)}
                 </span>
                 <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition mt-1 text-sm sm:text-base">
                   {item.titre_seo}
@@ -271,7 +270,14 @@ async function AideDetailContent({ params }: { params: PageParams }) {
   );
 }
 
-export default function AideDetailPage({ params }: { params: PageParams }) {
+export default async function AideDetailPage({ params }: { params: PageParams }) {
+  const { slug } = await params;
+  const currentAide = await getAideBySlug(slug);
+
+  if (!currentAide) {
+    notFound();
+  }
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
       <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
@@ -295,7 +301,7 @@ export default function AideDetailPage({ params }: { params: PageParams }) {
       </header>
 
       <Suspense fallback={<FicheSkeleton />}>
-        <AideDetailContent params={params} />
+        <AideDetailContent currentAide={currentAide} />
       </Suspense>
     </div>
   );

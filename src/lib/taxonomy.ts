@@ -447,3 +447,76 @@ export function getSectorEditorial(sectorLabel: string): CategoryEditorial {
     }
   );
 }
+
+const OFFICIAL_REGIONS: Array<{ label: string; keywords: string[] }> = [
+  { label: 'Auvergne-Rhône-Alpes', keywords: ['auvergne', 'rhone-alpes'] },
+  { label: 'Bourgogne-Franche-Comté', keywords: ['bourgogne', 'franche-comte'] },
+  { label: 'Bretagne', keywords: ['bretagne'] },
+  { label: 'Centre-Val de Loire', keywords: ['centre-val de loire', 'centre'] },
+  { label: 'Corse', keywords: ['corse'] },
+  {
+    label: 'Grand Est',
+    keywords: ['grand est', 'alsace', 'lorraine', 'champagne-ardenne'],
+  },
+  {
+    label: 'Hauts-de-France',
+    keywords: ['hauts-de-france', 'nord-pas-de-calais', 'picardie'],
+  },
+  { label: 'Île-de-France', keywords: ['ile-de-france'] },
+  { label: 'Normandie', keywords: ['normandie'] },
+  {
+    label: 'Nouvelle-Aquitaine',
+    keywords: ['nouvelle-aquitaine', 'aquitaine', 'limousin', 'poitou-charentes'],
+  },
+  {
+    label: 'Occitanie',
+    keywords: ['occitanie', 'midi-pyrenees', 'languedoc-roussillon'],
+  },
+  { label: 'Pays de la Loire', keywords: ['pays de la loire'] },
+  {
+    label: "Provence-Alpes-Côte d'Azur",
+    keywords: ["provence-alpes-cote d'azur", 'paca'],
+  },
+  { label: 'Guadeloupe', keywords: ['guadeloupe'] },
+  { label: 'Martinique', keywords: ['martinique'] },
+  { label: 'Guyane', keywords: ['guyane'] },
+  { label: 'La Réunion', keywords: ['reunion'] },
+  { label: 'Mayotte', keywords: ['mayotte'] },
+];
+
+export function normalizeRegion(rawRegion?: string | null): string {
+  if (!rawRegion || !rawRegion.trim()) {
+    return 'France entière';
+  }
+
+  const cleaned = rawRegion
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (
+    cleaned.includes('france entiere') ||
+    cleaned.includes('national') ||
+    cleaned.includes('toute la france')
+  ) {
+    return 'France entière';
+  }
+
+  const matched = OFFICIAL_REGIONS.filter((r) =>
+    r.keywords.some((kw) => cleaned.includes(kw))
+  );
+
+  if (matched.length === 1) {
+    return matched[0].label;
+  }
+
+  if (matched.length > 1) {
+    return 'Multi-régions';
+  }
+
+  if (cleaned.includes('outre-mer') || cleaned.includes('dom-tom')) {
+    return 'Outre-mer';
+  }
+
+  return 'France entière';
+}
