@@ -4,7 +4,7 @@ import { toCategorySlug } from '@/lib/taxonomy';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL || 'https://annuaire-aides.vercel.app'
+    process.env.NEXT_PUBLIC_SITE_URL || 'https://www.radaraides.fr'
   ).replace(/\/+$/, '');
 
   const { data: aides } = await supabase
