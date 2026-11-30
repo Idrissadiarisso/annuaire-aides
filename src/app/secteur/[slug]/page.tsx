@@ -64,8 +64,11 @@ export async function generateMetadata({
   }
 
   return {
-    title: `Aides financières — ${secteur} | Annuaire Aides`,
-    description: `Consultez les subventions, prêts et aides publiques dédiés au secteur ${secteur}.`,
+    title: `Aides financières — ${secteur}`,
+    description: `Consultez les subventions, prêts et aides publiques dédiés au secteur ${secteur} sur Radar Aides.`,
+    alternates: {
+      canonical: `/secteur/${slug}`,
+    },
   };
 }
 
@@ -199,10 +202,10 @@ export default function SecteurPage({ params }: { params: PageParams }) {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 group">
             <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              A+
+              RA
             </span>
             <span className="font-bold tracking-tight text-slate-900 text-base">
-              Annuaire Aides
+              Radar Aides
             </span>
           </Link>
 

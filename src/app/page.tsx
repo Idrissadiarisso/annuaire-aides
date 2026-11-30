@@ -454,10 +454,10 @@ export default function HomePage({
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 group">
             <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              A+
+              RA
             </span>
             <span className="font-bold tracking-tight text-slate-900 text-base">
-              Annuaire Aides
+              Radar Aides
             </span>
           </Link>
 
@@ -476,7 +476,7 @@ export default function HomePage({
       <footer className="bg-white border-t border-slate-200/80 py-8 px-4 sm:px-6 text-sm text-slate-500">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="font-medium text-slate-700">
-            Annuaire Aides — Répertoire des financements publics
+            Radar Aides — Répertoire des financements publics
           </p>
           <p className="text-xs">
             Vérifiez toujours les conditions finales auprès de l&apos;organisme

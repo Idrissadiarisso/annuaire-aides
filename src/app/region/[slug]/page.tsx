@@ -4,7 +4,11 @@ import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { supabase, Aide } from '@/lib/supabase';
-import { resolveCategoryFromSlug, toCategorySlug } from '@/lib/taxonomy';
+import {
+  normalizeSector,
+  resolveCategoryFromSlug,
+  toCategorySlug,
+} from '@/lib/taxonomy';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -55,8 +59,11 @@ export async function generateMetadata({
   }
 
   return {
-    title: `Aides et subventions en ${region} | Annuaire Aides`,
-    description: `Découvrez toutes les aides financières, subventions et dispositifs publics disponibles pour vos projets en ${region}.`,
+    title: `Aides et subventions en ${region}`,
+    description: `Découvrez toutes les aides financières, subventions et dispositifs publics disponibles pour vos projets en ${region} sur Radar Aides.`,
+    alternates: {
+      canonical: `/region/${slug}`,
+    },
   };
 }
 
@@ -87,8 +94,32 @@ async function RegionContent({ params }: { params: PageParams }) {
 
   const aides = await getAidesByRegion(region);
 
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Radar Aides',
+        item: 'https://www.radaraides.fr',
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: region,
+        item: `https://www.radaraides.fr/region/${slug}`,
+      },
+    ],
+  };
+
   return (
     <main className="flex-1 max-w-6xl w-full mx-auto py-12 px-4 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+
       <nav className="text-xs font-medium text-slate-500 mb-6 flex flex-wrap items-center gap-1.5">
         <Link href="/" className="hover:text-blue-600">
           Accueil
@@ -127,52 +158,56 @@ async function RegionContent({ params }: { params: PageParams }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {aides.map((aide) => (
-            <Link
-              key={aide.id}
-              href={`/aide/${aide.slug}`}
-              className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-4">
-                  <span className="inline-flex items-center text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">
-                    {aide.region}
-                  </span>
-                  <span className="inline-flex items-center text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md">
-                    {aide.secteur}
-                  </span>
+          {aides.map((aide) => {
+            const secteurLabel = normalizeSector(aide.secteur);
+
+            return (
+              <Link
+                key={aide.id}
+                href={`/aide/${aide.slug}`}
+                className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
+                    <span className="inline-flex items-center text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">
+                      {aide.region}
+                    </span>
+                    <span className="inline-flex items-center text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md">
+                      {secteurLabel}
+                    </span>
+                  </div>
+
+                  <h2 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug mb-2.5">
+                    {aide.titre_seo}
+                  </h2>
+
+                  <p className="text-slate-600 text-sm leading-relaxed line-clamp-2 mb-4">
+                    {aide.meta_description}
+                  </p>
+
+                  {aide.montant_resume && (
+                    <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
+                        Montant &amp; prise en charge
+                      </p>
+                      <p className="text-xs font-medium text-emerald-950 line-clamp-2">
+                        {aide.montant_resume}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
-                <h2 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug mb-2.5">
-                  {aide.titre_seo}
-                </h2>
-
-                <p className="text-slate-600 text-sm leading-relaxed line-clamp-2 mb-4">
-                  {aide.meta_description}
-                </p>
-
-                {aide.montant_resume && (
-                  <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
-                      Montant &amp; prise en charge
-                    </p>
-                    <p className="text-xs font-medium text-emerald-950 line-clamp-2">
-                      {aide.montant_resume}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
-                <span className="text-slate-500 font-medium truncate">
-                  {aide.financeurs || 'Financeur public'}
-                </span>
-                <span className="text-blue-600 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
-                  Consulter →
-                </span>
-              </div>
-            </Link>
-          ))}
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-slate-500 font-medium truncate">
+                    {aide.financeurs || 'Financeur public'}
+                  </span>
+                  <span className="text-blue-600 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
+                    Consulter →
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </main>
@@ -186,10 +221,10 @@ export default function RegionPage({ params }: { params: PageParams }) {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 group">
             <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              A+
+              RA
             </span>
             <span className="font-bold tracking-tight text-slate-900 text-base">
-              Annuaire Aides
+              Radar Aides
             </span>
           </Link>
 
