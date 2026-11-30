@@ -5,6 +5,7 @@ import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { supabase, Aide } from '@/lib/supabase';
 import {
+  getSectorEditorial,
   normalizeSector,
   resolveCategoryFromSlug,
   toCategorySlug,
@@ -88,19 +89,56 @@ function CategorySkeleton() {
   );
 }
 
-async function SecteurContent({ params }: { params: PageParams }) {
-  const { slug } = await params;
-  const secteurs = await getAllSecteurs();
-  const secteur = resolveCategoryFromSlug(secteurs, slug);
-
-  if (!secteur) {
-    notFound();
-  }
-
+async function SecteurContent({
+  secteur,
+  slug,
+}: {
+  secteur: string;
+  slug: string;
+}) {
   const aides = await getAidesBySecteur(secteur);
+  const editorial = getSectorEditorial(secteur);
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Radar Aides',
+          item: 'https://www.radaraides.fr',
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: secteur,
+          item: `https://www.radaraides.fr/secteur/${slug}`,
+        },
+      ],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: editorial.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    },
+  ];
 
   return (
     <main className="flex-1 max-w-6xl w-full mx-auto py-12 px-4 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
       <nav className="text-xs font-medium text-slate-500 mb-6 flex flex-wrap items-center gap-1.5">
         <Link href="/" className="hover:text-blue-600">
           Accueil
@@ -191,11 +229,58 @@ async function SecteurContent({ params }: { params: PageParams }) {
           })}
         </div>
       )}
+
+      <section className="mt-12 bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8">
+        <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3">
+          Comprendre les financements — {secteur}
+        </h2>
+        <p className="text-slate-600 text-sm leading-relaxed mb-5">
+          {editorial.intro}
+        </p>
+        <ul className="space-y-2 mb-8">
+          {editorial.keyPoints.map((point) => (
+            <li
+              key={point}
+              className="flex items-start gap-2.5 text-sm text-slate-700"
+            >
+              <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-600 shrink-0" />
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
+
+        <h3 className="text-base font-bold text-slate-900 mb-4">
+          Questions fréquentes
+        </h3>
+        <div className="space-y-4">
+          {editorial.faq.map((item) => (
+            <div
+              key={item.question}
+              className="border border-slate-200/70 rounded-xl p-4 bg-slate-50/60"
+            >
+              <h4 className="font-semibold text-slate-900 text-sm mb-1.5">
+                {item.question}
+              </h4>
+              <p className="text-slate-600 text-sm leading-relaxed">
+                {item.answer}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }
 
-export default function SecteurPage({ params }: { params: PageParams }) {
+export default async function SecteurPage({ params }: { params: PageParams }) {
+  const { slug } = await params;
+  const secteurs = await getAllSecteurs();
+  const secteur = resolveCategoryFromSlug(secteurs, slug);
+
+  if (!secteur) {
+    notFound();
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
       <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
@@ -219,7 +304,7 @@ export default function SecteurPage({ params }: { params: PageParams }) {
       </header>
 
       <Suspense fallback={<CategorySkeleton />}>
-        <SecteurContent params={params} />
+        <SecteurContent secteur={secteur} slug={slug} />
       </Suspense>
     </div>
   );

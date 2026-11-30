@@ -183,3 +183,267 @@ export function normalizeSector(rawSector?: string | null): string {
 
   return 'Autres dispositifs';
 }
+
+export interface CategoryEditorial {
+  intro: string;
+  keyPoints: string[];
+  faq: Array<{ question: string; answer: string }>;
+}
+
+const SECTOR_EDITORIAL: Record<string, CategoryEditorial> = {
+  'Agriculture, forêt & alimentation': {
+    intro:
+      "Les exploitations agricoles, coopératives, filières forestières et acteurs de l'agroalimentaire bénéficient de dispositifs dédiés à la modernisation des équipements, l'installation de jeunes agriculteurs, la transition agroécologique et la valorisation des circuits courts.",
+    keyPoints: [
+      "Aides PAC, FEADER et plans régionaux d'investissement agricole",
+      "Subventions pour la transition agroécologique, l'irrigation et la gestion forestière",
+      'Soutien à la transformation agroalimentaire et aux circuits de proximité',
+    ],
+    faq: [
+      {
+        question: 'Qui peut bénéficier des aides agricoles et agroalimentaires ?',
+        answer:
+          'Les exploitants agricoles individuels, GAEC, EARL, coopératives (CUMA), propriétaires forestiers ainsi que les PME de transformation agroalimentaire selon les critères de chaque dispositif.',
+      },
+      {
+        question:
+          'Peut-on cumuler une aide régionale avec des fonds européens (FEADER) ?',
+        answer:
+          "Oui, de nombreux appels à projets régionaux sont cofinancés par le FEADER ou l'État, sous réserve de respecter les plafonds d'aides publiques applicables au projet.",
+      },
+    ],
+  },
+  'Transition écologique, eau & énergie': {
+    intro:
+      "Les dispositifs liés à la transition écologique accompagnent la décarbonation, les économies d'énergie, la préservation de la ressource en eau, l'économie circulaire et la protection de la biodiversité.",
+    keyPoints: [
+      'Subventions ADEME (Fonds Chaleur, Fonds Économie Circulaire, diagnostics éco-flux)',
+      "Aides des Agences de l'Eau pour la réduction des prélèvements et des pollutions",
+      'Primes et prêts verts pour la rénovation énergétique et les énergies renouvelables',
+    ],
+    faq: [
+      {
+        question:
+          'Faut-il réaliser un diagnostic avant de demander une subvention environnementale ?',
+        answer:
+          'Pour de nombreux dispositifs (ADEME, Bpifrance, régions), un audit énergétique ou un diagnostic préalable est recommandé et souvent lui-même subventionné.',
+      },
+      {
+        question:
+          'Quand déposer son dossier de subvention transition écologique ?',
+        answer:
+          "Impérativement avant le démarrage des travaux ou la signature des devis : la règle de non-commencement d'exécution s'applique à la quasi-totalité des aides publiques.",
+      },
+    ],
+  },
+  'BTP, bâtiment & urbanisme': {
+    intro:
+      "Les acteurs du BTP, de l'aménagement urbain, du logement et de l'immobilier peuvent mobiliser des soutiens publics pour la rénovation lourde, l'adaptation des bâtiments, la revitalisation des centres-bourgs et l'urbanisme durable.",
+    keyPoints: [
+      'Aides à la rénovation énergétique des bâtiments tertiaires, publics et résidentiels',
+      'Soutien aux opérations de revitalisation urbaine, friches et aménagement du territoire',
+      "Dispositifs liés à l'accessibilité, au réemploi des matériaux et au bas carbone",
+    ],
+    faq: [
+      {
+        question:
+          'Les entreprises du BTP peuvent-elles obtenir des aides pour leur propre équipement ?',
+        answer:
+          "Oui, notamment pour l'acquisition de matériels moins émetteurs, l'équipement en outils numériques ou la formation à la transition écologique et à la sécurité.",
+      },
+      {
+        question:
+          'Quels critères sont fréquemment vérifiés pour les projets d’urbanisme ou de bâtiment ?',
+        answer:
+          "L'implantation géographique, la conformité réglementaire (PLU, accessibilité, performance énergétique) et l'impact mesurable sur le territoire ou l'environnement.",
+      },
+    ],
+  },
+  'Mobilité, transport & infrastructures': {
+    intro:
+      "Les projets de mobilité durable, de logistique, d'infrastructures locales, de cyclabilité et de transport collectif ou fluvial s'appuient sur des financements de l'État, des régions et des opérateurs publics.",
+    keyPoints: [
+      'Soutien aux mobilités actives, au covoiturage et aux plans de mobilité',
+      'Aides au verdissement des flottes professionnelles et à la logistique urbaine',
+      'Financement d’infrastructures locales, voiries structurantes et équipements de transport',
+    ],
+    faq: [
+      {
+        question:
+          'Quels types de structures peuvent demander une aide à la mobilité ?',
+        answer:
+          'Les entreprises, associations, collectivités territoriales et employeurs mettant en place des solutions de déplacement plus durables pour leurs salariés, usagers ou marchandises.',
+      },
+      {
+        question:
+          'Les véhicules ou équipements doivent-ils répondre à des normes précises ?',
+        answer:
+          "Oui, la majorité des dispositifs exigent des véhicules à faibles ou très faibles émissions ou des équipements conformes aux cahiers des charges de l'organisme financeur.",
+      },
+    ],
+  },
+  'Numérique, innovation & recherche': {
+    intro:
+      "Les entreprises innovantes, startups, laboratoires et organisations engagées dans la transformation numérique, l'intelligence artificielle, la cybersécurité ou la R&D disposent de subventions, avances et programmes d'accompagnement.",
+    keyPoints: [
+      'Aides à la recherche, au développement et à l’expérimentation technologique',
+      'Soutien à la transformation numérique, à la cybersécurité et à l’adoption de l’IA',
+      'Accompagnement de l’innovation (Bpifrance, France 2030, régions, pôles de compétitivité)',
+    ],
+    faq: [
+      {
+        question:
+          'Quelle différence entre une subvention innovation et une avance récupérable ?',
+        answer:
+          "La subvention est un apport non remboursable (souvent pour des études ou projets collaboratifs), tandis que l'avance récupérable est remboursée selon des modalités prévues en cas de succès commercial.",
+      },
+      {
+        question:
+          'Faut-il justifier d’un caractère innovant pour ces dispositifs ?',
+        answer:
+          'Pour les aides à la R&D ou à l’innovation, oui : le projet doit présenter une nouveauté technique, d’usage, organisationnelle ou de procédé clairement décrite.',
+      },
+    ],
+  },
+  'Économie, commerce & industrie': {
+    intro:
+      "Les TPE, PME, artisans, commerçants, acteurs industriels et professionnels du tourisme peuvent trouver ici des aides à l'investissement, au développement commercial, à l'export et à la structuration de leur activité.",
+    keyPoints: [
+      'Aides à l’investissement matériel, à la modernisation et à la transmission d’entreprise',
+      'Soutien au commerce de proximité, à l’artisanat et au développement touristique',
+      'Appui à l’exportation, à la prospection internationale et à la compétitivité',
+    ],
+    faq: [
+      {
+        question:
+          'Les commerces et artisans peuvent-ils accéder aux aides régionales ?',
+        answer:
+          "Oui, de nombreuses régions et intercommunalités proposent des chèques ou subventions pour la modernisation des points de vente, la sécurité ou la transition numérique.",
+      },
+      {
+        question:
+          'Les entreprises récentes sont-elles éligibles aux aides économiques ?',
+        answer:
+          'Certains dispositifs exigent un minimum d’ancienneté ou un bilan clos, tandis que d’autres ciblent spécifiquement la création, l’amorçage ou les jeunes entreprises.',
+      },
+    ],
+  },
+  'Emploi, formation & insertion': {
+    intro:
+      "Retrouvez les dispositifs dédiés au recrutement, à l'apprentissage, à la montée en compétences, à la reconversion professionnelle et à l'insertion durable des publics éloignés de l'emploi.",
+    keyPoints: [
+      'Aides à l’embauche, à l’alternance et à l’accompagnement des parcours professionnels',
+      'Financements de la formation continue, des compétences et de la reconversion',
+      'Dispositifs d’insertion par l’activité économique (IAE) et d’inclusion professionnelle',
+    ],
+    faq: [
+      {
+        question:
+          'Qui peut bénéficier des aides à la formation et à l’emploi ?',
+        answer:
+          'Les employeurs (entreprises, associations, structures d’insertion), les organismes de formation ainsi que les demandeurs d’emploi ou salariés selon le programme.',
+      },
+      {
+        question:
+          'Les aides à l’embauche sont-elles soumises à des conditions de contrat ?',
+        answer:
+          "Oui, elles dépendent souvent du type de contrat (CDI, CDD d'une durée minimale, contrat d'apprentissage ou de professionnalisation) et du profil du salarié recruté.",
+      },
+    ],
+  },
+  'Culture, patrimoine & sport': {
+    intro:
+      "Les créateurs, associations culturelles ou sportives, compagnies, médias, lieux de diffusion et porteurs de projets patrimoniaux bénéficient de soutiens à la création, à la diffusion, aux équipements et aux événements.",
+    keyPoints: [
+      'Aides à la création artistique, à la production, à la diffusion et aux festivals',
+      'Soutien à la préservation, à la valorisation et à la restauration du patrimoine',
+      'Financements pour les clubs, équipements sportifs, pratiques amateurs et manifestations',
+    ],
+    faq: [
+      {
+        question:
+          'Quels acteurs peuvent demander une aide dans la culture ou le sport ?',
+        answer:
+          'Les associations loi 1901, compagnies, sociétés de production, équipements culturels ou sportifs et collectivités portant des projets d’intérêt général ou de territoire.',
+      },
+      {
+        question:
+          'Les aides culturelles ou sportives couvrent-elles le fonctionnement ?',
+        answer:
+          'Certains dispositifs soutiennent le fonctionnement global ou l’emploi associatif, tandis que d’autres ciblent un projet précis, un événement ou un investissement.',
+      },
+    ],
+  },
+  'Santé, social & solidarité': {
+    intro:
+      "Ce secteur regroupe les dispositifs en faveur de la santé, de la prévention, de l'action sociale, de l'économie sociale et solidaire (ESS), de la vie associative, de la jeunesse, du handicap et du lien social.",
+    keyPoints: [
+      'Soutien aux associations, structures de l’ESS et initiatives d’utilité sociale',
+      'Aides liées à la santé, au médico-social, au handicap, à la jeunesse et aux familles',
+      'Financements de projets de solidarité, de cohésion sociale et d’accès aux droits',
+    ],
+    faq: [
+      {
+        question:
+          'Les associations sont-elles éligibles aux aides de ce secteur ?',
+        answer:
+          "Oui, les associations et structures de l'ESS sont parmi les principaux bénéficiaires des aides sociales, solidaires, éducatives et de proximité, sous réserve d'un projet structuré.",
+      },
+      {
+        question:
+          'Quels documents sont généralement demandés pour une subvention associative ?',
+        answer:
+          'Les statuts à jour, la composition du bureau, le récépissé de déclaration, le budget prévisionnel du projet et, selon le montant, les derniers comptes approuvés ou le rapport d’activité.',
+      },
+    ],
+  },
+  'Collectivités & services publics': {
+    intro:
+      "Les communes, intercommunalités, départements, régions et établissements publics disposent de dotations, fonds de concours et subventions pour équiper les territoires, moderniser les services publics et conduire des projets locaux.",
+    keyPoints: [
+      'Dotations et soutiens aux investissements locaux des communes et intercommunalités',
+      'Financements pour la modernisation des services publics, la sécurité et la vie locale',
+      'Appui aux projets d’aménagement, d’équipement et de transition des territoires',
+    ],
+    faq: [
+      {
+        question:
+          'Quelles collectivités peuvent solliciter ces dispositifs ?',
+        answer:
+          'Selon chaque programme : communes, EPCI (communautés de communes, d’agglomération, métropoles), syndicats mixtes, départements ou établissements publics locaux.',
+      },
+      {
+        question:
+          'Un plan de financement prévisionnel est-il exigé pour les collectivités ?',
+        answer:
+          "Oui, l'organisme financeur demande généralement le coût prévisionnel global, le plan de financement détaillant les cofinanceurs potentiels et la délibération ou l'engagement du maître d'ouvrage.",
+      },
+    ],
+  },
+};
+
+export function getSectorEditorial(sectorLabel: string): CategoryEditorial {
+  return (
+    SECTOR_EDITORIAL[sectorLabel] || {
+      intro: `Retrouvez sur Radar Aides l'ensemble des subventions, prêts bonifiés, appels à projets et dispositifs d'accompagnement mobilisables dans le secteur « ${sectorLabel} ».`,
+      keyPoints: [
+        "Subventions directes à l'investissement et au fonctionnement",
+        'Avances remboursables, prêts à taux bonifié et garanties publiques',
+        'Dispositifs nationaux (État, Bpifrance, ADEME) et aides régionales',
+      ],
+      faq: [
+        {
+          question: `Comment obtenir une aide dans le secteur ${sectorLabel} ?`,
+          answer:
+            "Vérifiez d'abord votre éligibilité (statut juridique, localisation, taille de structure), préparez un budget prévisionnel détaillé et déposez votre demande auprès de l'organisme instructeur avant tout engagement financier.",
+        },
+        {
+          question:
+            "Combien de temps prend l'instruction d'un dossier de subvention ?",
+          answer:
+            'Selon le guichet (région, État, fonds européens), le délai moyen d’instruction varie entre 4 semaines et 4 mois après réception d’un dossier complet.',
+        },
+      ],
+    }
+  );
+}
