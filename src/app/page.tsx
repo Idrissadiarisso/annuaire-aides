@@ -1,11 +1,18 @@
 ﻿import { Suspense } from 'react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { supabase, Aide } from '@/lib/supabase';
 import {
   normalizeRegion,
   normalizeSector,
   toCategorySlug,
 } from '@/lib/taxonomy';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
 
 type SearchParams = Promise<{
   q?: string;

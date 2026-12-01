@@ -21,9 +21,6 @@ export const metadata: Metadata = {
   },
   description:
     "Découvrez et filtrez les aides publiques, subventions, prêts et dispositifs de financement disponibles en France par région et secteur d'activité.",
-  alternates: {
-    canonical: "./",
-  },
   openGraph: {
     type: "website",
     locale: "fr_FR",
