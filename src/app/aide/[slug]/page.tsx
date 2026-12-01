@@ -13,8 +13,36 @@ import {
 
 type PageParams = Promise<{ slug: string }>;
 
+function cleanText(value?: string | null): string {
+  return value ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+function renderHighlightedMontant(text: string) {
+  const regex = /((?:jusqu'à\s+)?\d[\d\s.,]*\s?(?:%|€|euros?|M€|k€))/gi;
+  const parts = text.split(regex);
+
+  return parts.map((part, index) => {
+    if (regex.test(part)) {
+      regex.lastIndex = 0;
+      return (
+        <strong
+          key={index}
+          className="font-bold text-emerald-950 bg-emerald-100 px-1.5 py-0.5 rounded"
+        >
+          {part}
+        </strong>
+      );
+    }
+    regex.lastIndex = 0;
+    return <span key={index}>{part}</span>;
+  });
+}
+
 export async function generateStaticParams() {
-  const { data: aides } = await supabase.from('aides').select('slug');
+  const { data: aides } = await supabase
+    .from('aides')
+    .select('slug')
+    .limit(2000);
 
   if (!aides || aides.length === 0) {
     return [{ slug: 'exemple' }];
@@ -70,7 +98,7 @@ function FicheSkeleton() {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-10 space-y-6 animate-pulse">
         <div className="h-6 w-40 bg-slate-100 rounded-full" />
         <div className="h-10 w-3/4 bg-slate-200 rounded-xl" />
-        <div className="h-24 bg-slate-100 rounded-2xl" />
+        <div className="h-32 bg-slate-100 rounded-2xl" />
         <div className="space-y-3">
           <div className="h-4 bg-slate-100 rounded" />
           <div className="h-4 bg-slate-100 rounded" />
@@ -86,19 +114,37 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const secteurLabel = normalizeSector(currentAide.secteur);
   const regionSlug = toCategorySlug(regionLabel);
   const secteurSlug = toCategorySlug(secteurLabel);
+  const montantText =
+    cleanText(currentAide.montant_resume) ||
+    'Selon projet et barème en vigueur';
+  const financeursText =
+    cleanText(currentAide.financeurs) || 'Organisme public';
 
   const { data: candidates } = await supabase
     .from('aides')
-    .select('id, titre_seo, slug, region, secteur')
+    .select('id, titre_seo, slug, region, secteur, montant_resume')
     .neq('id', currentAide.id)
-    .limit(40);
+    .limit(120);
 
-  const sameSector = (candidates || []).filter(
+  const allCandidates = candidates || [];
+  const sameRegionAndSector = allCandidates.filter(
+    (item) =>
+      normalizeRegion(item.region) === regionLabel &&
+      normalizeSector(item.secteur) === secteurLabel
+  );
+  const sameSector = allCandidates.filter(
     (item) => normalizeSector(item.secteur) === secteurLabel
   );
-  const similaires = (
-    sameSector.length >= 4 ? sameSector : [...sameSector, ...(candidates || [])]
-  )
+  const sameRegion = allCandidates.filter(
+    (item) => normalizeRegion(item.region) === regionLabel
+  );
+
+  const similaires = [
+    ...sameRegionAndSector,
+    ...sameSector,
+    ...sameRegion,
+    ...allCandidates,
+  ]
     .filter(
       (item, index, self) =>
         index === self.findIndex((t) => t.id === item.id)
@@ -148,7 +194,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
       },
       provider: {
         '@type': 'GovernmentOrganization',
-        name: currentAide.financeurs || 'Organisme public',
+        name: financeursText,
       },
     },
   ];
@@ -178,42 +224,92 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
       </nav>
 
       <article className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-10 shadow-xs">
-        <div className="flex flex-wrap gap-2 mb-4">
-          <Link
-            href={`/region/${regionSlug}`}
-            className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 px-3 py-1 rounded-full transition"
-          >
-            {regionLabel}
-          </Link>
-          <Link
-            href={`/secteur/${secteurSlug}`}
-            className="text-xs font-semibold bg-blue-50 hover:bg-blue-100/80 text-blue-700 px-3 py-1 rounded-full transition"
-          >
-            {secteurLabel}
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/region/${regionSlug}`}
+              className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 px-3 py-1 rounded-full transition"
+            >
+              {regionLabel}
+            </Link>
+            <Link
+              href={`/secteur/${secteurSlug}`}
+              className="text-xs font-semibold bg-blue-50 hover:bg-blue-100/80 text-blue-700 px-3 py-1 rounded-full transition"
+            >
+              {secteurLabel}
+            </Link>
+          </div>
+
+          {currentAide.lien_officiel && (
+            <a
+              href={currentAide.lien_officiel}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 px-3 py-1.5 rounded-lg transition"
+            >
+              Site officiel ↗
+            </a>
+          )}
         </div>
 
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight mb-8">
+        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight mb-4">
           {currentAide.titre_seo}
         </h1>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 border border-slate-200/80 rounded-2xl p-5 mb-8">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1">
-              Montant &amp; modalités
-            </p>
-            <p className="text-sm text-slate-800 leading-relaxed">
-              {currentAide.montant_resume || 'Selon projet et barème en vigueur'}
-            </p>
-          </div>
+        {currentAide.meta_description && (
+          <p className="text-slate-600 text-base sm:text-lg leading-relaxed mb-8">
+            {cleanText(currentAide.meta_description)}
+          </p>
+        )}
 
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Organisme(s) financeur(s)
-            </p>
-            <p className="text-sm text-slate-800 leading-relaxed">
-              {currentAide.financeurs || 'Non précisé'}
-            </p>
+        {/* Encadré En bref */}
+        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 sm:p-6 mb-8">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+            En bref
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-1">
+                Montant &amp; prise en charge
+              </p>
+              <p className="text-sm text-emerald-950 leading-relaxed">
+                {renderHighlightedMontant(montantText)}
+              </p>
+            </div>
+
+            <div className="bg-white border border-slate-200/70 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Organisme(s) financeur(s)
+              </p>
+              <p className="text-sm font-medium text-slate-800 leading-relaxed">
+                {financeursText}
+              </p>
+            </div>
+
+            <div className="bg-white border border-slate-200/70 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Territoire concerné
+              </p>
+              <Link
+                href={`/region/${regionSlug}`}
+                className="text-sm font-semibold text-blue-600 hover:underline"
+              >
+                {regionLabel}
+              </Link>
+            </div>
+
+            <div className="bg-white border border-slate-200/70 rounded-xl p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Thématique / Secteur
+              </p>
+              <Link
+                href={`/secteur/${secteurSlug}`}
+                className="text-sm font-semibold text-blue-600 hover:underline"
+              >
+                {secteurLabel}
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -222,13 +318,14 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         </div>
 
         {currentAide.lien_officiel && (
-          <div className="mt-10 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-blue-50/50 p-5 rounded-2xl">
+          <div className="mt-10 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-blue-50/60 p-5 rounded-2xl">
             <div>
               <p className="font-semibold text-slate-900 text-sm">
                 Déposer ou consulter le dossier officiel
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Ouverture sur le site de l&apos;organisme gestionnaire
+                Accès gratuit et direct sur le portail de l&apos;organisme
+                gestionnaire
               </p>
             </div>
             <a
@@ -245,24 +342,45 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
 
       {similaires && similaires.length > 0 && (
         <section className="mt-12">
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-4">
-            Autres aides dans le secteur {secteurLabel}
-          </h2>
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+              Aides similaires ({secteurLabel})
+            </h2>
+            <Link
+              href={`/secteur/${secteurSlug}`}
+              className="text-xs font-semibold text-blue-600 hover:underline shrink-0"
+            >
+              Voir tout le secteur →
+            </Link>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {similaires.map((item) => (
-              <Link
-                key={item.id}
-                href={`/aide/${item.slug}`}
-                className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-2xs hover:shadow-sm transition"
-              >
-                <span className="text-[11px] font-semibold text-blue-600">
-                  {normalizeRegion(item.region)} • {normalizeSector(item.secteur)}
-                </span>
-                <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition mt-1 text-sm sm:text-base">
-                  {item.titre_seo}
-                </h3>
-              </Link>
-            ))}
+            {similaires.map((item) => {
+              const simMontant = cleanText(item.montant_resume);
+              return (
+                <Link
+                  key={item.id}
+                  href={`/aide/${item.slug}`}
+                  className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-2xs hover:shadow-sm transition flex flex-col justify-between"
+                >
+                  <div>
+                    <span className="text-[11px] font-semibold text-blue-600">
+                      {normalizeRegion(item.region)} •{' '}
+                      {normalizeSector(item.secteur)}
+                    </span>
+                    <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition mt-1 text-sm sm:text-base line-clamp-2">
+                      {item.titre_seo}
+                    </h3>
+                  </div>
+
+                  {simMontant && (
+                    <p className="mt-3 pt-3 border-t border-slate-100 text-xs text-emerald-900 line-clamp-1">
+                      {renderHighlightedMontant(simMontant)}
+                    </p>
+                  )}
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
