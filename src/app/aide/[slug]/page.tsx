@@ -322,6 +322,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           aideTitre={currentAide.titre_seo}
           aideSlug={currentAide.slug}
           regionLabel={regionLabel}
+          secteurLabel={secteurLabel}
         />
 
         {currentAide.lien_officiel && (
