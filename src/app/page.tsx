@@ -20,6 +20,55 @@ function cleanText(value?: string | null): string {
   return value ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
+function cleanDescription(value?: string | null): string {
+  const text = cleanText(value);
+  if (!text) return '';
+
+  // Supprime les formules d'introduction génériques type "Découvrez le dispositif de ... pour "
+  const cleaned = text.replace(
+    /^(?:Découvrez|Explorez|Profitez d[eu]|Boostez|Accélérez)\s+(?:le dispositif|l'aide|la subvention|le programme|l'entrepreneuriat)[^.:]*?(?:pour|afin de|en)\s+/i,
+    ''
+  );
+
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function formatFinanceur(value?: string | null): string {
+  const text = cleanText(value);
+  if (!text) return 'Financeur public';
+
+  return text
+    .replace(/^Conseil régional de la région\s+/i, 'Région ')
+    .replace(/^Conseil régional de\s+/i, 'Région ')
+    .replace(/^Conseil régional d'\s*/i, 'Région ')
+    .replace(/^Conseil départemental de la\s+/i, 'Département ')
+    .replace(/^Conseil départemental de\s+/i, 'Département ')
+    .replace(/^Conseil départemental du\s+/i, 'Département ')
+    .replace(/^Conseil départemental d'\s*/i, 'Département ');
+}
+
+function renderHighlightedMontant(text: string) {
+  const regex =
+    /((?:jusqu'à\s+)?\d[\d\s.,]*\s?(?:%|€|euros?|M€|k€))/gi;
+  const parts = text.split(regex);
+
+  return parts.map((part, index) => {
+    if (regex.test(part)) {
+      regex.lastIndex = 0;
+      return (
+        <strong
+          key={index}
+          className="font-bold text-emerald-950 bg-emerald-100/90 px-1.5 py-0.5 rounded"
+        >
+          {part}
+        </strong>
+      );
+    }
+    regex.lastIndex = 0;
+    return <span key={index}>{part}</span>;
+  });
+}
+
 function buildPageHref(
   params: { q?: string; region?: string; secteur?: string },
   page: number
@@ -285,10 +334,9 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
                 const regionLabel = normalizeRegion(aide.region);
                 const secteurLabel = normalizeSector(aide.secteur);
                 const titreLabel = cleanText(aide.titre_seo);
-                const descLabel = cleanText(aide.meta_description);
+                const descLabel = cleanDescription(aide.meta_description);
                 const montantLabel = cleanText(aide.montant_resume);
-                const financeursLabel =
-                  cleanText(aide.financeurs) || 'Financeur public';
+                const financeursLabel = formatFinanceur(aide.financeurs);
 
                 return (
                   <Link
@@ -321,12 +369,12 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
                       </p>
 
                       {montantLabel && (
-                        <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
+                        <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2.5 mb-4">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-1">
                             Montant &amp; prise en charge
                           </p>
-                          <p className="text-xs font-medium text-emerald-950 line-clamp-2">
-                            {montantLabel}
+                          <p className="text-xs font-medium text-emerald-950 leading-relaxed line-clamp-2">
+                            {renderHighlightedMontant(montantLabel)}
                           </p>
                         </div>
                       )}
@@ -334,7 +382,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
 
                     <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
                       <span
-                        title={financeursLabel}
+                        title={cleanText(aide.financeurs) || 'Financeur public'}
                         className="text-slate-500 font-medium truncate"
                       >
                         {financeursLabel}
