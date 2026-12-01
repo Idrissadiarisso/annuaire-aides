@@ -10,6 +10,7 @@ import {
   normalizeSector,
   toCategorySlug,
 } from '@/lib/taxonomy';
+import DossierOfferModal from '@/components/DossierOfferModal';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -317,8 +318,14 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           <ReactMarkdown>{currentAide.contenu_markdown}</ReactMarkdown>
         </div>
 
+        <DossierOfferModal
+          aideTitre={currentAide.titre_seo}
+          aideSlug={currentAide.slug}
+          regionLabel={regionLabel}
+        />
+
         {currentAide.lien_officiel && (
-          <div className="mt-10 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-blue-50/60 p-5 rounded-2xl">
+          <div className="mt-8 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-blue-50/60 p-5 rounded-2xl">
             <div>
               <p className="font-semibold text-slate-900 text-sm">
                 Déposer ou consulter le dossier officiel
