@@ -6,6 +6,7 @@ import { cacheLife } from 'next/cache';
 import { supabase, Aide } from '@/lib/supabase';
 import {
   getSectorEditorial,
+  normalizeRegion,
   normalizeSector,
   resolveCategoryFromSlug,
   toCategorySlug,
@@ -13,11 +14,62 @@ import {
 
 type PageParams = Promise<{ slug: string }>;
 
+function cleanText(value?: string | null): string {
+  return value ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+function cleanDescription(value?: string | null): string {
+  const text = cleanText(value);
+  if (!text) return '';
+
+  const cleaned = text.replace(
+    /^(?:Découvrez|Explorez|Profitez d[eu]|Boostez|Accélérez)\s+(?:le dispositif|l'aide|la subvention|le programme|l'entrepreneuriat)[^.:]*?(?:pour|afin de|en)\s+/i,
+    ''
+  );
+
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function formatFinanceur(value?: string | null): string {
+  const text = cleanText(value);
+  if (!text) return 'Financeur public';
+
+  return text
+    .replace(/^Conseil régional de la région\s+/i, 'Région ')
+    .replace(/^Conseil régional de\s+/i, 'Région ')
+    .replace(/^Conseil régional d'\s*/i, 'Région ')
+    .replace(/^Conseil départemental de la\s+/i, 'Département ')
+    .replace(/^Conseil départemental de\s+/i, 'Département ')
+    .replace(/^Conseil départemental du\s+/i, 'Département ')
+    .replace(/^Conseil départemental d'\s*/i, 'Département ');
+}
+
+function renderHighlightedMontant(text: string) {
+  const regex = /((?:jusqu'à\s+)?\d[\d\s.,]*\s?(?:%|€|euros?|M€|k€))/gi;
+  const parts = text.split(regex);
+
+  return parts.map((part, index) => {
+    if (regex.test(part)) {
+      regex.lastIndex = 0;
+      return (
+        <strong
+          key={index}
+          className="font-bold text-emerald-950 bg-emerald-100/90 px-1.5 py-0.5 rounded"
+        >
+          {part}
+        </strong>
+      );
+    }
+    regex.lastIndex = 0;
+    return <span key={index}>{part}</span>;
+  });
+}
+
 async function getAllSecteurs(): Promise<string[]> {
   'use cache';
   cacheLife({ revalidate: 300 });
 
-  const { data } = await supabase.from('aides').select('secteur');
+  const { data } = await supabase.from('aides').select('secteur').limit(2000);
   return Array.from(
     new Set(
       (data || [])
@@ -34,7 +86,8 @@ async function getAidesBySecteur(secteur: string): Promise<Aide[]> {
   const { data } = await supabase
     .from('aides')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(2000);
 
   return ((data as Aide[] | null) || []).filter(
     (aide) => normalizeSector(aide.secteur) === secteur
@@ -178,7 +231,12 @@ async function SecteurContent({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {aides.map((aide) => {
+            const regionLabel = normalizeRegion(aide.region);
             const secteurLabel = normalizeSector(aide.secteur);
+            const titreLabel = cleanText(aide.titre_seo);
+            const descLabel = cleanDescription(aide.meta_description);
+            const montantLabel = cleanText(aide.montant_resume);
+            const financeursLabel = formatFinanceur(aide.financeurs);
 
             return (
               <Link
@@ -188,37 +246,46 @@ async function SecteurContent({
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-4">
-                    <span className="inline-flex items-center text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">
-                      {aide.region}
+                    <span
+                      title={regionLabel}
+                      className="inline-flex items-center max-w-[150px] truncate text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md"
+                    >
+                      {regionLabel}
                     </span>
-                    <span className="inline-flex items-center text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md">
+                    <span
+                      title={secteurLabel}
+                      className="inline-flex items-center max-w-[180px] truncate text-[11px] font-semibold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md"
+                    >
                       {secteurLabel}
                     </span>
                   </div>
 
-                  <h2 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug mb-2.5">
-                    {aide.titre_seo}
+                  <h2 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 mb-2.5">
+                    {titreLabel}
                   </h2>
 
                   <p className="text-slate-600 text-sm leading-relaxed line-clamp-2 mb-4">
-                    {aide.meta_description}
+                    {descLabel}
                   </p>
 
-                  {aide.montant_resume && (
-                    <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2 mb-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-0.5">
+                  {montantLabel && (
+                    <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-2.5 mb-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 mb-1">
                         Montant &amp; prise en charge
                       </p>
-                      <p className="text-xs font-medium text-emerald-950 line-clamp-2">
-                        {aide.montant_resume}
+                      <p className="text-xs font-medium text-emerald-950 leading-relaxed line-clamp-2">
+                        {renderHighlightedMontant(montantLabel)}
                       </p>
                     </div>
                   )}
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
-                  <span className="text-slate-500 font-medium truncate">
-                    {aide.financeurs || 'Financeur public'}
+                  <span
+                    title={cleanText(aide.financeurs) || 'Financeur public'}
+                    className="text-slate-500 font-medium truncate"
+                  >
+                    {financeursLabel}
                   </span>
                   <span className="text-blue-600 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
                     Consulter →
