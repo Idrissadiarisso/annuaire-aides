@@ -122,25 +122,32 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   const parsedPage = Number.parseInt(params.page || '1', 10);
   const currentPage = Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
 
-  let baseQuery = supabase
-    .from('aides')
-    .select('*')
-    .order('created_at', { ascending: false });
+  let allMatchingAides: Aide[] | null = null;
 
   if (q) {
-    baseQuery = baseQuery.or(
-      `titre_seo.ilike.%${q}%,meta_description.ilike.%${q}%`
-    );
+    const { data, error } = await supabase.rpc('search_aides', {
+      query_text: q,
+    });
+    if (error) {
+      console.error('Erreur recherche aides:', error);
+    }
+    allMatchingAides = (data as Aide[] | null) || [];
+  } else {
+    const { data, error } = await supabase
+      .from('aides')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) {
+      console.error('Erreur chargement aides:', error);
+    }
+    allMatchingAides = (data as Aide[] | null) || [];
   }
 
-  const { data: allMatchingAides } = await baseQuery;
-  const filteredAides = ((allMatchingAides as Aide[] | null) || []).filter(
-    (aide) => {
-      if (region && normalizeRegion(aide.region) !== region) return false;
-      if (secteur && normalizeSector(aide.secteur) !== secteur) return false;
-      return true;
-    }
-  );
+  const filteredAides = allMatchingAides.filter((aide) => {
+    if (region && normalizeRegion(aide.region) !== region) return false;
+    if (secteur && normalizeSector(aide.secteur) !== secteur) return false;
+    return true;
+  });
 
   const from = (currentPage - 1) * ITEMS_PER_PAGE;
   const to = from + ITEMS_PER_PAGE;
