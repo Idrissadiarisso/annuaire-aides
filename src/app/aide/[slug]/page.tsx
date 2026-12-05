@@ -23,12 +23,12 @@ function formatAideMarkdown(raw?: string | null): string {
   if (!raw) return '';
 
   const sectionHeadings = new Set([
-    "Présentation de l'aide",
-    'Qui peut en bénéficier',
-    'Montant et dépenses couvertes',
+    "présentation de l'aide",
+    'qui peut en bénéficier',
+    'montant et dépenses couvertes',
     "3 cas d'usage concrets",
-    'Comment déposer son dossier',
-    'Questions fréquentes (FAQ)',
+    'comment déposer son dossier',
+    'questions fréquentes (faq)',
   ]);
 
   return raw
@@ -38,8 +38,10 @@ function formatAideMarkdown(raw?: string | null): string {
       if (!trimmed) return '';
       if (trimmed.startsWith('#')) return trimmed;
 
-      // Transformer les titres de sections en H2
-      if (sectionHeadings.has(trimmed)) {
+      const normalized = trimmed.replace(/[?:]+$/, '').toLowerCase();
+
+      // Transformer les titres de sections en H2 (avec ou sans "?" ou ":")
+      if (sectionHeadings.has(normalized)) {
         return `\n## ${trimmed}\n`;
       }
 
