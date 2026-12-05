@@ -307,32 +307,19 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
       </nav>
 
       <article className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-10 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/region/${regionSlug}`}
-              className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 px-3 py-1 rounded-full transition"
-            >
-              {regionLabel}
-            </Link>
-            <Link
-              href={`/secteur/${secteurSlug}`}
-              className="text-xs font-semibold bg-blue-50 hover:bg-blue-100/80 text-blue-700 px-3 py-1 rounded-full transition"
-            >
-              {secteurLabel}
-            </Link>
-          </div>
-
-          {currentAide.lien_officiel && (
-            <a
-              href={currentAide.lien_officiel}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 px-3 py-1.5 rounded-lg transition"
-            >
-              Site officiel ↗
-            </a>
-          )}
+        <div className="flex flex-wrap gap-2 mb-4">
+          <Link
+            href={`/region/${regionSlug}`}
+            className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 px-3 py-1 rounded-full transition"
+          >
+            {regionLabel}
+          </Link>
+          <Link
+            href={`/secteur/${secteurSlug}`}
+            className="text-xs font-semibold bg-blue-50 hover:bg-blue-100/80 text-blue-700 px-3 py-1 rounded-full transition"
+          >
+            {secteurLabel}
+          </Link>
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight mb-4">
