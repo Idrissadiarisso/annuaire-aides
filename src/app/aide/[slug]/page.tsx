@@ -19,6 +19,46 @@ function cleanText(value?: string | null): string {
   return value ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
+function formatAideMarkdown(raw?: string | null): string {
+  if (!raw) return '';
+
+  const sectionHeadings = new Set([
+    "Présentation de l'aide",
+    'Qui peut en bénéficier',
+    'Montant et dépenses couvertes',
+    "3 cas d'usage concrets",
+    'Comment déposer son dossier',
+    'Questions fréquentes (FAQ)',
+  ]);
+
+  return raw
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('#')) return trimmed;
+
+      // Transformer les titres de sections en H2
+      if (sectionHeadings.has(trimmed)) {
+        return `\n## ${trimmed}\n`;
+      }
+
+      // Transformer les questions de la FAQ en H3
+      if (trimmed.endsWith('?') && trimmed.length < 160) {
+        return `\n### ${trimmed}\n`;
+      }
+
+      // Mettre en gras le début des items numérotés ("1. Titre : texte")
+      const numberedMatch = trimmed.match(/^(\d+\.\s+[^:]+:)(.*)$/);
+      if (numberedMatch) {
+        return `${numberedMatch[1].replace(/^(\d+\.\s+)([^:]+:)/, '$1**$2**')}${numberedMatch[2]}`;
+      }
+
+      return trimmed;
+    })
+    .join('\n');
+}
+
 function renderHighlightedMontant(text: string) {
   const regex = /((?:jusqu'à\s+)?\d[\d\s.,]*\s?(?:%|€|euros?|M€|k€))/gi;
   const parts = text.split(regex);
@@ -354,8 +394,38 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           </div>
         </div>
 
-        <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-h2:text-xl prose-h2:mt-8 prose-h2:mb-3 prose-p:leading-relaxed">
-          <ReactMarkdown>{currentAide.contenu_markdown}</ReactMarkdown>
+        <div className="text-slate-700 text-[15px] leading-relaxed space-y-4">
+          <ReactMarkdown
+            components={{
+              h2: ({ children }) => (
+                <h2 className="text-xl font-bold text-slate-900 mt-8 mb-3 pt-5 border-t border-slate-100 first:mt-0 first:pt-0 first:border-none">
+                  {children}
+                </h2>
+              ),
+              h3: ({ children }) => (
+                <h3 className="text-base font-bold text-slate-900 mt-5 mb-1.5">
+                  {children}
+                </h3>
+              ),
+              ul: ({ children }) => (
+                <ul className="list-disc pl-5 space-y-1.5 text-slate-700">
+                  {children}
+                </ul>
+              ),
+              ol: ({ children }) => (
+                <ol className="list-decimal pl-5 space-y-2 text-slate-700">
+                  {children}
+                </ol>
+              ),
+              strong: ({ children }) => (
+                <strong className="font-semibold text-slate-900">
+                  {children}
+                </strong>
+              ),
+            }}
+          >
+            {formatAideMarkdown(currentAide.contenu_markdown)}
+          </ReactMarkdown>
         </div>
 
         <DossierOfferModal
