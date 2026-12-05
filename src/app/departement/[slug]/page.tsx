@@ -74,9 +74,16 @@ async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
     .order('created_at', { ascending: false })
     .limit(2000);
 
-  return ((data as Aide[] | null) || []).filter((aide) => {
+  const filtered = ((data as Aide[] | null) || []).filter((aide) => {
     const aideRegion = normalizeRegion(aide.region);
     return aideRegion === dept.region || aideRegion === 'France entière';
+  });
+
+  // Prioriser les dispositifs régionaux propres au département avant les aides nationales
+  return filtered.sort((a, b) => {
+    const aIsRegional = normalizeRegion(a.region) === dept.region ? 0 : 1;
+    const bIsRegional = normalizeRegion(b.region) === dept.region ? 0 : 1;
+    return aIsRegional - bIsRegional;
   });
 }
 
@@ -99,8 +106,8 @@ export async function generateMetadata({
   }
 
   return {
-    title: `Aides et subventions dans le ${dept.name} (${dept.code})`,
-    description: `Découvrez les aides financières, subventions et dispositifs publics accessibles dans le département ${dept.name} (${dept.code}), région ${dept.region}, sur Radar Aides.`,
+    title: `Aides et subventions dans le ${dept.name} (${dept.code}) en 2026`,
+    description: `Liste complète des aides financières, subventions publiques et dispositifs d'État ou régionaux accessibles dans le ${dept.name} (${dept.code}, ${dept.chefLieu}) en 2026.`,
     alternates: {
       canonical: `/departement/${dept.slug}`,
     },
@@ -129,6 +136,17 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
   const regionalCount = aides.filter(
     (a) => normalizeRegion(a.region) === dept.region && dept.region !== 'France entière'
   ).length;
+
+  const topSectors = Array.from(
+    aides.reduce((acc, aide) => {
+      const s = normalizeSector(aide.secteur);
+      if (s && s !== 'Autre') acc.set(s, (acc.get(s) || 0) + 1);
+      return acc;
+    }, new Map<string, number>())
+  )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([sector]) => sector);
 
   const faqItems = [
     {
@@ -310,9 +328,12 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
         </h2>
         <p className="text-slate-600 text-sm leading-relaxed mb-6">
           Les acteurs économiques, associations, collectivités et particuliers du{' '}
-          {dept.name} peuvent s&apos;appuyer sur les dispositifs nationaux et les
-          programmes régionaux ({dept.region}) pour financer l&apos;investissement,
-          l&apos;emploi, l&apos;innovation ou la transition écologique.
+          <strong>{dept.name}</strong> ({dept.chefLieu}) peuvent mobiliser{' '}
+          <strong>{aides.length} dispositifs</strong> nationaux et régionaux (
+          {dept.region})
+          {topSectors.length > 0
+            ? `, notamment dans les domaines suivants : ${topSectors.join(', ')}.`
+            : '.'}
         </p>
 
         <h3 className="text-base font-bold text-slate-900 mb-4">

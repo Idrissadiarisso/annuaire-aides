@@ -10,6 +10,7 @@ import {
   normalizeSector,
   toCategorySlug,
 } from '@/lib/taxonomy';
+import { DEPARTEMENTS } from '@/lib/departements';
 import DossierOfferModal from '@/components/DossierOfferModal';
 
 type PageParams = Promise<{ slug: string }>;
@@ -77,15 +78,20 @@ export async function generateMetadata({
 
   if (!aide) return { title: 'Aide introuvable' };
 
+  const regionLabel = normalizeRegion(aide.region);
+  const seoTitle = `${cleanText(aide.titre_seo)} : Montant, Conditions & Dossier (2026)`;
+
   return {
-    title: aide.titre_seo,
-    description: aide.meta_description,
+    title: seoTitle,
+    description:
+      cleanText(aide.meta_description) ||
+      `Tout savoir sur le dispositif ${cleanText(aide.titre_seo)} (${regionLabel}) : montant de la subvention, critères d'éligibilité et préparation du dossier en 2026.`,
     alternates: {
       canonical: `/aide/${slug}`,
     },
     openGraph: {
-      title: `${aide.titre_seo} | Radar Aides`,
-      description: aide.meta_description,
+      title: `${seoTitle} | Radar Aides`,
+      description: cleanText(aide.meta_description),
       url: `https://www.radaraides.fr/aide/${slug}`,
       type: 'article',
     },
@@ -115,6 +121,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const secteurLabel = normalizeSector(currentAide.secteur);
   const regionSlug = toCategorySlug(regionLabel);
   const secteurSlug = toCategorySlug(secteurLabel);
+  const titreClean = cleanText(currentAide.titre_seo);
   const montantText =
     cleanText(currentAide.montant_resume) ||
     'Selon projet et barème en vigueur';
@@ -152,6 +159,27 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
     )
     .slice(0, 4);
 
+  const relatedDepts = DEPARTEMENTS.filter((d) =>
+    regionLabel === 'France entière'
+      ? ['75', '69', '13', '33', '31', '59'].includes(d.code)
+      : d.region === regionLabel
+  ).slice(0, 6);
+
+  const faqItems = [
+    {
+      question: `Quel est le montant du dispositif « ${titreClean} » ?`,
+      answer: `${montantText}. Le financement est accordé par ${financeursText} sous réserve de conformité du projet aux critères d'attribution en vigueur.`,
+    },
+    {
+      question: `Qui peut demander l'aide « ${titreClean} » et sur quel territoire ?`,
+      answer: `Ce dispositif s'adresse aux porteurs de projets relevant de la thématique ${secteurLabel} sur le périmètre géographique ${regionLabel}.`,
+    },
+    {
+      question: `Comment préparer un dossier solide pour « ${titreClean} » ?`,
+      answer: `Il est indispensable de déposer la demande auprès de ${financeursText} avant tout engagement financier (signature de devis ou démarrage des travaux), accompagnée d'une note de présentation du projet, d'un budget prévisionnel détaillé et des justificatifs administratifs.`,
+    },
+  ];
+
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -178,7 +206,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         {
           '@type': 'ListItem',
           position: 4,
-          name: currentAide.titre_seo,
+          name: titreClean,
           item: `https://www.radaraides.fr/aide/${currentAide.slug}`,
         },
       ],
@@ -186,8 +214,8 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
     {
       '@context': 'https://schema.org',
       '@type': 'GovernmentService',
-      name: currentAide.titre_seo,
-      description: currentAide.meta_description,
+      name: titreClean,
+      description: cleanText(currentAide.meta_description),
       url: `https://www.radaraides.fr/aide/${currentAide.slug}`,
       areaServed: {
         '@type': 'AdministrativeArea',
@@ -197,6 +225,18 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         '@type': 'GovernmentOrganization',
         name: financeursText,
       },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqItems.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
     },
   ];
 
@@ -254,7 +294,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight mb-4">
-          {currentAide.titre_seo}
+          {titreClean}
         </h1>
 
         {currentAide.meta_description && (
@@ -319,7 +359,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         </div>
 
         <DossierOfferModal
-          aideTitre={currentAide.titre_seo}
+          aideTitre={titreClean}
           aideSlug={currentAide.slug}
           regionLabel={regionLabel}
           secteurLabel={secteurLabel}
@@ -346,6 +386,28 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
             </a>
           </div>
         )}
+
+        {/* FAQ SEO spécifique à l'aide */}
+        <section className="mt-10 pt-8 border-t border-slate-200/80">
+          <h2 className="text-lg font-bold text-slate-900 mb-4">
+            Questions fréquentes sur ce dispositif
+          </h2>
+          <div className="space-y-3">
+            {faqItems.map((item) => (
+              <div
+                key={item.question}
+                className="border border-slate-200/70 rounded-xl p-4 bg-slate-50/60"
+              >
+                <h3 className="font-semibold text-slate-900 text-sm mb-1.5">
+                  {item.question}
+                </h3>
+                <p className="text-slate-600 text-sm leading-relaxed">
+                  {item.answer}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
       </article>
 
       {similaires && similaires.length > 0 && (
@@ -389,6 +451,25 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
                 </Link>
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {relatedDepts.length > 0 && (
+        <section className="mt-8 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6">
+          <h2 className="text-sm font-bold text-slate-900 mb-3">
+            Consulter les aides par département ({regionLabel})
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {relatedDepts.map((d) => (
+              <Link
+                key={d.code}
+                href={`/departement/${d.slug}`}
+                className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
+              >
+                {d.name} ({d.code})
+              </Link>
+            ))}
           </div>
         </section>
       )}
