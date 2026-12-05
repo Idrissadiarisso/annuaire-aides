@@ -7,6 +7,7 @@ import {
   normalizeSector,
   toCategorySlug,
 } from '@/lib/taxonomy';
+import { DEPARTEMENTS } from '@/lib/departements';
 
 export const metadata: Metadata = {
   alternates: {
@@ -463,42 +464,98 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
         )}
       </section>
 
-      {/* Accès rapide SEO par territoire et secteur */}
+      {/* Accès rapide SEO par territoire, département et secteur */}
       {(regions.length > 0 || secteurs.length > 0) && (
         <section className="max-w-6xl mx-auto pb-16 px-4 sm:px-6">
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
-                Explorer par territoire
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {regions.map((r) => (
-                  <Link
-                    key={r}
-                    href={`/region/${toCategorySlug(r)}`}
-                    className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
-                  >
-                    {r}
-                  </Link>
-                ))}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                  Explorer par territoire
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {regions.map((r) => (
+                    <Link
+                      key={r}
+                      href={`/region/${toCategorySlug(r)}`}
+                      className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
+                    >
+                      {r}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                  Explorer par secteur
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {secteurs.map((s) => (
+                    <Link
+                      key={s}
+                      href={`/secteur/${toCategorySlug(s)}`}
+                      className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
+                    >
+                      {s}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div>
+            <div className="pt-6 border-t border-slate-100">
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
-                Explorer par secteur
+                Explorer par département
               </h3>
-              <div className="flex flex-wrap gap-2">
-                {secteurs.map((s) => (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {DEPARTEMENTS.filter((d) =>
+                  [
+                    '75',
+                    '69',
+                    '13',
+                    '33',
+                    '31',
+                    '59',
+                    '44',
+                    '06',
+                    '67',
+                    '34',
+                    '35',
+                    '38',
+                    '92',
+                    '93',
+                  ].includes(d.code)
+                ).map((dept) => (
                   <Link
-                    key={s}
-                    href={`/secteur/${toCategorySlug(s)}`}
+                    key={dept.code}
+                    href={`/departement/${dept.slug}`}
                     className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
                   >
-                    {s}
+                    {dept.name} ({dept.code})
                   </Link>
                 ))}
               </div>
+
+              <details className="group">
+                <summary className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer select-none">
+                  <span>Afficher les 101 départements français</span>
+                  <span className="transition-transform group-open:rotate-180">
+                    ▾
+                  </span>
+                </summary>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {DEPARTEMENTS.map((dept) => (
+                    <Link
+                      key={dept.code}
+                      href={`/departement/${dept.slug}`}
+                      className="text-[11px] font-medium bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200/70 px-2.5 py-1 rounded-md transition"
+                    >
+                      {dept.name} ({dept.code})
+                    </Link>
+                  ))}
+                </div>
+              </details>
             </div>
           </div>
         </section>

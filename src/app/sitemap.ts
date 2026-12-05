@@ -1,6 +1,7 @@
 ﻿import { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabase';
 import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
+import { DEPARTEMENTS } from '@/lib/departements';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (
@@ -37,6 +38,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
+  const departementUrls: MetadataRoute.Sitemap = DEPARTEMENTS.map((dept) => ({
+    url: `${baseUrl}/departement/${dept.slug}`,
+    lastModified: new Date(),
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  }));
+
   const secteurUrls: MetadataRoute.Sitemap = uniqueSecteurs.map((secteur) => ({
     url: `${baseUrl}/secteur/${toCategorySlug(secteur)}`,
     lastModified: new Date(),
@@ -52,6 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     ...regionUrls,
+    ...departementUrls,
     ...secteurUrls,
     ...aideUrls,
   ];

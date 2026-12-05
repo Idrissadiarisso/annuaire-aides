@@ -10,6 +10,7 @@ import {
   resolveCategoryFromSlug,
   toCategorySlug,
 } from '@/lib/taxonomy';
+import { DEPARTEMENTS } from '@/lib/departements';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -145,6 +146,10 @@ async function RegionContent({
   slug: string;
 }) {
   const aides = await getAidesByRegion(region);
+  const regionDepts = DEPARTEMENTS.filter((d) => d.region === region);
+  const availableSecteurs = Array.from(
+    new Set(aides.map((a) => normalizeSector(a.secteur)).filter(Boolean))
+  ).sort();
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -275,6 +280,51 @@ async function RegionContent({
             );
           })}
         </div>
+      )}
+
+      {(regionDepts.length > 0 || availableSecteurs.length > 0) && (
+        <section className="mt-12 bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 space-y-6">
+          {regionDepts.length > 0 && (
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-2">
+                Aides par département en {region}
+              </h2>
+              <p className="text-slate-600 text-sm mb-4">
+                Accédez aux dispositifs disponibles dans chaque département :
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {regionDepts.map((dept) => (
+                  <Link
+                    key={dept.code}
+                    href={`/departement/${dept.slug}`}
+                    className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-lg transition"
+                  >
+                    {dept.name} ({dept.code})
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {availableSecteurs.length > 0 && (
+            <div className={regionDepts.length > 0 ? 'pt-6 border-t border-slate-100' : ''}>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-3">
+                Explorer par secteur d&apos;activité
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {availableSecteurs.map((secteur) => (
+                  <Link
+                    key={secteur}
+                    href={`/secteur/${toCategorySlug(secteur)}`}
+                    className="text-xs font-medium bg-blue-50/70 hover:bg-blue-100 text-blue-800 px-3 py-1.5 rounded-lg transition"
+                  >
+                    {secteur}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
       )}
     </main>
   );
