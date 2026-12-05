@@ -36,7 +36,7 @@ export default function MerciPage() {
           </h1>
 
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
-            Merci pour votre confiance. Votre paiement de <strong>30 €</strong> a bien été enregistré.
+            Merci pour votre confiance. Votre paiement de <strong>39 €</strong> a bien été enregistré.
           </p>
 
           <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 text-left text-sm text-slate-700 space-y-2 mb-8">
