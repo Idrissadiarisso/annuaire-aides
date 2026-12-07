@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { supabase, Aide } from '@/lib/supabase';
@@ -345,6 +345,13 @@ export default async function SecteurPage({ params }: { params: PageParams }) {
   const secteur = resolveCategoryFromSlug(secteurs, slug);
 
   if (!secteur) {
+    const guessedSector = normalizeSector(slug.replace(/-/g, ' '));
+    const targetSlug = toCategorySlug(guessedSector);
+
+    if (targetSlug && targetSlug !== slug) {
+      permanentRedirect(`/secteur/${targetSlug}`);
+    }
+
     notFound();
   }
 
