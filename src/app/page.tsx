@@ -121,7 +121,8 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   const region = cleanText(params.region);
   const secteur = cleanText(params.secteur);
   const parsedPage = Number.parseInt(params.page || '1', 10);
-  const currentPage = Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
+  const currentPage =
+    Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
 
   let allMatchingAides: Aide[] | null = null;
 
@@ -153,6 +154,9 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   const from = (currentPage - 1) * ITEMS_PER_PAGE;
   const to = from + ITEMS_PER_PAGE;
   const list = filteredAides.slice(from, to);
+
+  // Sélection variée de fiches d'aides pour renforcer le maillage interne
+  const featuredAides = allMatchingAides.slice(0, 6);
 
   const { data: filtersData } = await supabase
     .from('aides')
@@ -465,10 +469,29 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
       </section>
 
       {/* Accès rapide SEO par territoire, département et secteur */}
-      {(regions.length > 0 || secteurs.length > 0) && (
+      {(regions.length > 0 || secteurs.length > 0 || featuredAides.length > 0) && (
         <section className="max-w-6xl mx-auto pb-16 px-4 sm:px-6">
           <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {!hasFilters && featuredAides.length > 0 && (
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                  Fiches d&apos;aides à consulter
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {featuredAides.map((aide) => (
+                    <Link
+                      key={aide.id}
+                      href={`/aide/${aide.slug}`}
+                      className="text-xs font-medium bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/70 px-3 py-2 rounded-lg transition truncate"
+                    >
+                      {cleanText(aide.titre_seo)}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-2">
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
                   Explorer par territoire
