@@ -1,5 +1,5 @@
 ﻿import { MetadataRoute } from 'next';
-import { supabase } from '@/lib/supabase';
+import { supabase, estAideDisponible } from '@/lib/supabase';
 import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -9,10 +9,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const { data: aides } = await supabase
     .from('aides')
-    .select('slug, region, secteur, created_at')
+    .select('slug, region, secteur, created_at, statut')
     .limit(5000);
 
-  const items = aides || [];
+  // Fiches clôturées ou introuvables sur la source : hors sitemap.
+  const items = (aides || []).filter(estAideDisponible);
 
   const aideUrls: MetadataRoute.Sitemap = items
     .filter((aide) => Boolean(aide.slug))

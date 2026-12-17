@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import ReactMarkdown from 'react-markdown';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
-import { supabase, Aide } from '@/lib/supabase';
+import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
 import {
   normalizeRegion,
   normalizeSector,
@@ -14,6 +14,25 @@ import { DEPARTEMENTS } from '@/lib/departements';
 import DossierOfferModal from '@/components/DossierOfferModal';
 
 type PageParams = Promise<{ slug: string }>;
+
+function formatDateFr(value?: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+const STATUT_LABELS: Record<string, string> = {
+  ouverte: 'Ouverte',
+  a_venir: 'À venir',
+  cloturee: 'Clôturée',
+  introuvable: 'Plus disponible',
+};
 
 function cleanText(value?: string | null): string {
   return value ? value.replace(/\s+/g, ' ').trim() : '';
@@ -141,6 +160,11 @@ export async function generateMetadata({
     alternates: {
       canonical: `/aide/${slug}`,
     },
+    // Fiche clôturée ou introuvable sur la source : accessible par lien
+    // direct avec bandeau, mais hors index.
+    ...(estAideDisponible(aide)
+      ? {}
+      : { robots: { index: false, follow: true } }),
     openGraph: {
       title: `${seoTitle} | Radar Aides`,
       description: cleanText(aide.meta_description),
@@ -179,14 +203,21 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
     'Selon projet et barème en vigueur';
   const financeursText =
     cleanText(currentAide.financeurs) || 'Organisme public';
+  const disponible = estAideDisponible(currentAide);
+  const statutLabel = currentAide.statut
+    ? STATUT_LABELS[currentAide.statut]
+    : null;
+  const dateLimiteLabel = formatDateFr(currentAide.date_limite);
+  const dateOuvertureLabel = formatDateFr(currentAide.date_ouverture);
+  const dateVerificationLabel = formatDateFr(currentAide.date_verification);
 
   const { data: candidates } = await supabase
     .from('aides')
-    .select('id, titre_seo, slug, region, secteur, montant_resume')
+    .select('id, titre_seo, slug, region, secteur, montant_resume, statut')
     .neq('id', currentAide.id)
     .limit(120);
 
-  const allCandidates = candidates || [];
+  const allCandidates = (candidates || []).filter(estAideDisponible);
   const sameRegionAndSector = allCandidates.filter(
     (item) =>
       normalizeRegion(item.region) === regionLabel &&
@@ -315,7 +346,26 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           </p>
         )}
 
-        {currentAide.lien_officiel && (
+        {!disponible && (
+          <div className="mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-5">
+            <p className="font-semibold text-amber-900 text-sm">
+              {currentAide.statut === 'cloturee'
+                ? 'Cette aide est clôturée.'
+                : "Cette aide n'est plus disponible."}
+            </p>
+            <p className="text-sm text-amber-800 mt-1">
+              Elle ne figure plus parmi les dispositifs ouverts sur la source
+              officielle
+              {dateVerificationLabel
+                ? ` (dernière vérification : ${dateVerificationLabel})`
+                : ''}
+              . Consultez les aides similaires ci-dessous ou la liste des
+              dispositifs ouverts.
+            </p>
+          </div>
+        )}
+
+        {currentAide.lien_officiel && disponible && (
           <div className="mb-8">
             <a
               href={currentAide.lien_officiel}
@@ -376,6 +426,26 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
                 {secteurLabel}
               </Link>
             </div>
+
+            {statutLabel && (
+              <div className="bg-white border border-slate-200/70 rounded-xl p-4 md:col-span-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Statut et dates
+                </p>
+                <p className="text-sm font-medium text-slate-800 leading-relaxed">
+                  Statut : {statutLabel}
+                  {currentAide.statut === 'a_venir' && dateOuvertureLabel
+                    ? ` · Ouverture : ${dateOuvertureLabel}`
+                    : ''}
+                  {dateLimiteLabel
+                    ? ` · Date limite : ${dateLimiteLabel}`
+                    : ''}
+                  {dateVerificationLabel
+                    ? ` · Dernière vérification : ${dateVerificationLabel}`
+                    : ''}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -413,14 +483,16 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           </ReactMarkdown>
         </div>
 
-        <DossierOfferModal
-          aideTitre={titreClean}
-          aideSlug={currentAide.slug}
-          regionLabel={regionLabel}
-          secteurLabel={secteurLabel}
-        />
+        {disponible && (
+          <DossierOfferModal
+            aideTitre={titreClean}
+            aideSlug={currentAide.slug}
+            regionLabel={regionLabel}
+            secteurLabel={secteurLabel}
+          />
+        )}
 
-        {currentAide.lien_officiel && (
+        {currentAide.lien_officiel && disponible && (
           <div className="mt-8 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-blue-50/60 p-5 rounded-2xl">
             <div>
               <p className="font-semibold text-slate-900 text-sm">
