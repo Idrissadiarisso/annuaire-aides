@@ -8,6 +8,7 @@ import {
   normalizeRegion,
   normalizeSector,
   resolveCategoryFromSlug,
+  resolveRegionAlias,
   toCategorySlug,
 } from '@/lib/taxonomy';
 import { DEPARTEMENTS } from '@/lib/departements';
@@ -107,7 +108,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const regions = await getAllRegions();
-  const region = resolveCategoryFromSlug(regions, slug);
+  const alias = resolveRegionAlias(slug);
+  const region =
+    resolveCategoryFromSlug(regions, slug) ??
+    (alias && regions.includes(alias) ? alias : null);
 
   if (!region) {
     return { title: 'Territoire introuvable' };
@@ -117,7 +121,7 @@ export async function generateMetadata({
     title: `Aides et subventions en ${region}`,
     description: `Découvrez toutes les aides financières, subventions et dispositifs publics disponibles pour vos projets en ${region} sur Radar Aides.`,
     alternates: {
-      canonical: `/region/${slug}`,
+      canonical: `/region/${toCategorySlug(region)}`,
     },
   };
 }
@@ -336,14 +340,19 @@ export default async function RegionPage({ params }: { params: PageParams }) {
   const region = resolveCategoryFromSlug(regions, slug);
 
   if (!region) {
-    const guessedRegion = normalizeRegion(slug.replace(/-/g, ' '));
-    const targetSlug = toCategorySlug(guessedRegion);
-
-    if (targetSlug && targetSlug !== slug) {
-      permanentRedirect(`/region/${targetSlug}`);
+    // Redirection uniquement pour les alias explicitement connus.
+    // Tout autre slug inconnu = vrai 404 (aucun repli générique).
+    const alias = resolveRegionAlias(slug);
+    if (alias && regions.includes(alias)) {
+      permanentRedirect(`/region/${toCategorySlug(alias)}`);
     }
 
     notFound();
+  }
+
+  const canonicalSlug = toCategorySlug(region);
+  if (slug !== canonicalSlug) {
+    permanentRedirect(`/region/${canonicalSlug}`);
   }
 
   return (
@@ -369,7 +378,7 @@ export default async function RegionPage({ params }: { params: PageParams }) {
       </header>
 
       <Suspense fallback={<CategorySkeleton />}>
-        <RegionContent region={region} slug={slug} />
+        <RegionContent region={region} slug={canonicalSlug} />
       </Suspense>
     </div>
   );

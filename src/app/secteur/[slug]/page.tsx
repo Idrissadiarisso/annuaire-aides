@@ -9,6 +9,7 @@ import {
   normalizeRegion,
   normalizeSector,
   resolveCategoryFromSlug,
+  resolveSectorAlias,
   toCategorySlug,
 } from '@/lib/taxonomy';
 
@@ -111,7 +112,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const secteurs = await getAllSecteurs();
-  const secteur = resolveCategoryFromSlug(secteurs, slug);
+  const alias = resolveSectorAlias(slug);
+  const secteur =
+    resolveCategoryFromSlug(secteurs, slug) ??
+    (alias && secteurs.includes(alias) ? alias : null);
 
   if (!secteur) {
     return { title: 'Secteur introuvable' };
@@ -121,7 +125,7 @@ export async function generateMetadata({
     title: `Aides financières — ${secteur}`,
     description: `Consultez les subventions, prêts et aides publiques dédiés au secteur ${secteur} sur Radar Aides.`,
     alternates: {
-      canonical: `/secteur/${slug}`,
+      canonical: `/secteur/${toCategorySlug(secteur)}`,
     },
   };
 }
@@ -345,14 +349,19 @@ export default async function SecteurPage({ params }: { params: PageParams }) {
   const secteur = resolveCategoryFromSlug(secteurs, slug);
 
   if (!secteur) {
-    const guessedSector = normalizeSector(slug.replace(/-/g, ' '));
-    const targetSlug = toCategorySlug(guessedSector);
-
-    if (targetSlug && targetSlug !== slug) {
-      permanentRedirect(`/secteur/${targetSlug}`);
+    // Redirection uniquement pour les alias explicitement connus.
+    // Tout autre slug inconnu = vrai 404 (aucun repli générique).
+    const alias = resolveSectorAlias(slug);
+    if (alias && secteurs.includes(alias)) {
+      permanentRedirect(`/secteur/${toCategorySlug(alias)}`);
     }
 
     notFound();
+  }
+
+  const canonicalSlug = toCategorySlug(secteur);
+  if (slug !== canonicalSlug) {
+    permanentRedirect(`/secteur/${canonicalSlug}`);
   }
 
   return (
@@ -378,7 +387,7 @@ export default async function SecteurPage({ params }: { params: PageParams }) {
       </header>
 
       <Suspense fallback={<CategorySkeleton />}>
-        <SecteurContent secteur={secteur} slug={slug} />
+        <SecteurContent secteur={secteur} slug={canonicalSlug} />
       </Suspense>
     </div>
   );

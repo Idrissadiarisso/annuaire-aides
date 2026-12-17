@@ -121,7 +121,17 @@ export async function generateMetadata({
   if (!aide) return { title: 'Aide introuvable' };
 
   const regionLabel = normalizeRegion(aide.region);
-  const seoTitle = `${cleanText(aide.titre_seo)} : Montant, Conditions & Dossier (2026)`;
+  // Suffixe ajouté seulement si le title final reste raisonnable.
+  // Seuil : 90 caractères maximum, template « | Radar Aides » (14 car.)
+  // inclus. Le suffixe fait 39 caractères : il n'est donc ajouté que si
+  // titre_seo fait 37 caractères ou moins. Au-delà, le titre longue
+  // traîne suffit et le suffixe ne ferait que diluer/truncater le title.
+  const TITLE_SUFFIX = ' : Montant, Conditions & Dossier (2026)';
+  const baseTitle = cleanText(aide.titre_seo);
+  const seoTitle =
+    baseTitle.length + TITLE_SUFFIX.length + ' | Radar Aides'.length <= 90
+      ? `${baseTitle}${TITLE_SUFFIX}`
+      : baseTitle;
 
   return {
     title: seoTitle,
@@ -207,21 +217,6 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
       : d.region === regionLabel
   ).slice(0, 6);
 
-  const faqItems = [
-    {
-      question: `Quel est le montant du dispositif « ${titreClean} » ?`,
-      answer: `${montantText}. Le financement est accordé par ${financeursText} sous réserve de conformité du projet aux critères d'attribution en vigueur.`,
-    },
-    {
-      question: `Qui peut demander l'aide « ${titreClean} » et sur quel territoire ?`,
-      answer: `Ce dispositif s'adresse aux porteurs de projets relevant de la thématique ${secteurLabel} sur le périmètre géographique ${regionLabel}.`,
-    },
-    {
-      question: `Comment préparer un dossier solide pour « ${titreClean} » ?`,
-      answer: `Il est indispensable de déposer la demande auprès de ${financeursText} avant tout engagement financier (signature de devis ou démarrage des travaux), accompagnée d'une note de présentation du projet, d'un budget prévisionnel détaillé et des justificatifs administratifs.`,
-    },
-  ];
-
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -267,18 +262,6 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         '@type': 'GovernmentOrganization',
         name: financeursText,
       },
-    },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqItems.map((item) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.answer,
-        },
-      })),
     },
   ];
 
@@ -330,6 +313,19 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           <p className="text-slate-600 text-base sm:text-lg leading-relaxed mb-8">
             {cleanText(currentAide.meta_description)}
           </p>
+        )}
+
+        {currentAide.lien_officiel && (
+          <div className="mb-8">
+            <a
+              href={currentAide.lien_officiel}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition"
+            >
+              Site officiel ↗
+            </a>
+          </div>
         )}
 
         {/* Encadré En bref */}
@@ -446,27 +442,6 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           </div>
         )}
 
-        {/* FAQ SEO spécifique à l'aide */}
-        <section className="mt-10 pt-8 border-t border-slate-200/80">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">
-            Questions fréquentes sur ce dispositif
-          </h2>
-          <div className="space-y-3">
-            {faqItems.map((item) => (
-              <div
-                key={item.question}
-                className="border border-slate-200/70 rounded-xl p-4 bg-slate-50/60"
-              >
-                <h3 className="font-semibold text-slate-900 text-sm mb-1.5">
-                  {item.question}
-                </h3>
-                <p className="text-slate-600 text-sm leading-relaxed">
-                  {item.answer}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
       </article>
 
       {similaires && similaires.length > 0 && (
