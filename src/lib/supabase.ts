@@ -18,4 +18,17 @@ export interface Aide {
   lien_officiel: string;
   financeurs: string;
   created_at: string;
+  statut: 'ouverte' | 'cloturee' | 'a_venir' | 'introuvable' | null;
+  date_ouverture: string | null;
+  date_limite: string | null;
+  date_verification: string | null;
+}
+
+/**
+ * Une aide est affichable dans les listes si elle n'est ni clôturée ni
+ * introuvable sur la source. Un statut null (fiche pas encore vérifiée)
+ * reste visible : on ne masque que ce qu'on sait mort.
+ */
+export function estAideDisponible(aide: Pick<Aide, 'statut'>): boolean {
+  return aide.statut !== 'introuvable' && aide.statut !== 'cloturee';
 }

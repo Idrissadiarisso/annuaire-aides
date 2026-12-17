@@ -1,7 +1,7 @@
 ﻿import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { supabase, Aide } from '@/lib/supabase';
+import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
 import {
   normalizeRegion,
   normalizeSector,
@@ -144,6 +144,12 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
     }
     allMatchingAides = (data as Aide[] | null) || [];
   }
+
+  // Fiches clôturées ou introuvables sur la source : exclues des listes
+  // et du compteur. Filtre côté code car la RPC search_aides ne filtre
+  // pas sur le statut ; si elle ne renvoie pas la colonne, statut est
+  // undefined et la fiche reste visible (comportement actuel).
+  allMatchingAides = allMatchingAides.filter(estAideDisponible);
 
   const filteredAides = allMatchingAides.filter((aide) => {
     if (region && normalizeRegion(aide.region) !== region) return false;

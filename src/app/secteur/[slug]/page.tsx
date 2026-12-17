@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
-import { supabase, Aide } from '@/lib/supabase';
+import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
 import {
   getSectorEditorial,
   normalizeRegion,
@@ -91,7 +91,8 @@ async function getAidesBySecteur(secteur: string): Promise<Aide[]> {
     .limit(2000);
 
   return ((data as Aide[] | null) || []).filter(
-    (aide) => normalizeSector(aide.secteur) === secteur
+    (aide) =>
+      estAideDisponible(aide) && normalizeSector(aide.secteur) === secteur
   );
 }
 

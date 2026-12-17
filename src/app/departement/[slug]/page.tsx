@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
-import { supabase, Aide } from '@/lib/supabase';
+import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
 import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 import {
   DEPARTEMENTS,
@@ -75,6 +75,7 @@ async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
     .limit(2000);
 
   const filtered = ((data as Aide[] | null) || []).filter((aide) => {
+    if (!estAideDisponible(aide)) return false;
     const aideRegion = normalizeRegion(aide.region);
     return aideRegion === dept.region || aideRegion === 'France entière';
   });
