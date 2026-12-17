@@ -111,6 +111,14 @@ export async function generateMetadata({
     alternates: {
       canonical: `/departement/${dept.slug}`,
     },
+    // Pages quasi-dupliquées (aides de la région + France entière) :
+    // hors index et hors sitemap tant qu'elles n'ont pas de contenu
+    // réellement local. URLs et liens internes conservés pour les
+    // utilisateurs ; follow laisse passer le maillage vers les fiches.
+    robots: {
+      index: false,
+      follow: true,
+    },
   };
 }
 

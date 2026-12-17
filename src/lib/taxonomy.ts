@@ -520,3 +520,80 @@ export function normalizeRegion(rawRegion?: string | null): string {
 
   return 'France entière';
 }
+
+/**
+ * Alias d'anciens slugs région/secteur explicitement autorisés en redirection 308.
+ * Tout slug absent de ces tables (et ne correspondant à aucune catégorie
+ * existante) doit produire un vrai 404 : aucun repli générique vers
+ * « France entière » ou « Autres dispositifs ».
+ */
+export const REGION_SLUG_ALIASES: Record<string, string> = {
+  paca: "Provence-Alpes-Côte d'Azur",
+  'provence-alpes-cote-azur': "Provence-Alpes-Côte d'Azur",
+  'nord-pas-de-calais': 'Hauts-de-France',
+  picardie: 'Hauts-de-France',
+  alsace: 'Grand Est',
+  lorraine: 'Grand Est',
+  'champagne-ardenne': 'Grand Est',
+  aquitaine: 'Nouvelle-Aquitaine',
+  limousin: 'Nouvelle-Aquitaine',
+  'poitou-charentes': 'Nouvelle-Aquitaine',
+  'midi-pyrenees': 'Occitanie',
+  'languedoc-roussillon': 'Occitanie',
+  auvergne: 'Auvergne-Rhône-Alpes',
+  'rhone-alpes': 'Auvergne-Rhône-Alpes',
+  bourgogne: 'Bourgogne-Franche-Comté',
+  'franche-comte': 'Bourgogne-Franche-Comté',
+  centre: 'Centre-Val de Loire',
+  reunion: 'La Réunion',
+  'dom-tom': 'Outre-mer',
+  national: 'France entière',
+};
+
+export const SECTOR_SLUG_ALIASES: Record<string, string> = {
+  agriculture: 'Agriculture, forêt & alimentation',
+  agroalimentaire: 'Agriculture, forêt & alimentation',
+  foret: 'Agriculture, forêt & alimentation',
+  alimentation: 'Agriculture, forêt & alimentation',
+  environnement: 'Transition écologique, eau & énergie',
+  energie: 'Transition écologique, eau & énergie',
+  'transition-ecologique': 'Transition écologique, eau & énergie',
+  eau: 'Transition écologique, eau & énergie',
+  btp: 'BTP, bâtiment & urbanisme',
+  batiment: 'BTP, bâtiment & urbanisme',
+  urbanisme: 'BTP, bâtiment & urbanisme',
+  logement: 'BTP, bâtiment & urbanisme',
+  mobilite: 'Mobilité, transport & infrastructures',
+  transport: 'Mobilité, transport & infrastructures',
+  infrastructures: 'Mobilité, transport & infrastructures',
+  numerique: 'Numérique, innovation & recherche',
+  digital: 'Numérique, innovation & recherche',
+  innovation: 'Numérique, innovation & recherche',
+  recherche: 'Numérique, innovation & recherche',
+  economie: 'Économie, commerce & industrie',
+  commerce: 'Économie, commerce & industrie',
+  industrie: 'Économie, commerce & industrie',
+  artisanat: 'Économie, commerce & industrie',
+  tourisme: 'Économie, commerce & industrie',
+  emploi: 'Emploi, formation & insertion',
+  formation: 'Emploi, formation & insertion',
+  insertion: 'Emploi, formation & insertion',
+  apprentissage: 'Emploi, formation & insertion',
+  culture: 'Culture, patrimoine & sport',
+  patrimoine: 'Culture, patrimoine & sport',
+  sport: 'Culture, patrimoine & sport',
+  sante: 'Santé, social & solidarité',
+  social: 'Santé, social & solidarité',
+  solidarite: 'Santé, social & solidarité',
+  ess: 'Santé, social & solidarité',
+  collectivites: 'Collectivités & services publics',
+  'services-publics': 'Collectivités & services publics',
+};
+
+export function resolveRegionAlias(slug: string): string | null {
+  return REGION_SLUG_ALIASES[toCategorySlug(decodeURIComponent(slug))] ?? null;
+}
+
+export function resolveSectorAlias(slug: string): string | null {
+  return SECTOR_SLUG_ALIASES[toCategorySlug(decodeURIComponent(slug))] ?? null;
+}
