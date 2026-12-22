@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
@@ -14,6 +14,14 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
+
+// Thème clair uniquement (papier chaud) : empêche l'inversion automatique
+// des fonds clairs par les navigateurs en mode sombre forcé, qui rendait
+// le titre bleu nuit du hero illisible sur fond noir.
+export const viewport: Viewport = {
+  colorScheme: "light",
+  themeColor: "#f6f1e7",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.radaraides.fr"),

@@ -46,6 +46,20 @@ test('confiance : données structurées sans faux signaux', () => {
   assert.doesNotMatch(layout, /aggregateRating|review|ratingValue/);
 });
 
+test('contraste : thème clair verrouillé, hero lisible même en mode sombre forcé', () => {
+  // Sans color-scheme, Chrome en mode sombre forcé inverse le fond clair
+  // du hero en noir sans inverser le texte bleu nuit : titre illisible
+  // constaté en preview le 2026-12-22.
+  const css = source('src/app/globals.css');
+  assert.match(css, /color-scheme:\s*light only/);
+  const layout = source('src/app/layout.tsx');
+  assert.match(layout, /colorScheme:\s*"light"/);
+  const home = source('src/app/page.tsx');
+  // Fond clair explicite + texte foncé explicite sur le hero.
+  assert.match(home, /bg-\[#fffdf8\] text-slate-900/);
+  assert.match(home, /<h1 className="ra-display[^"]*text-slate-900/);
+});
+
 test('confiance : fiche avec source nommée et signalement', () => {
   const fiche = source('src/app/aide/[slug]/page.tsx');
   assert.match(fiche, /Source des données : Aides-territoires/);

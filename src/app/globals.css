@@ -10,6 +10,11 @@
  */
 
 :root {
+  /* Thème clair uniquement : sans cette déclaration, les navigateurs en
+     mode sombre forcé inversent les fonds clairs en noir sans inverser
+     le texte bleu nuit, ce qui rend le hero illisible (constat preview
+     du 2026-12-22). `only` interdit cette inversion automatique. */
+  color-scheme: light only;
   --background: #f6f1e7;
   --foreground: #14243d;
   --ra-paper: #f6f1e7;

@@ -95,7 +95,7 @@ function buildPageHref(
 function CatalogueSkeleton() {
   return (
     <>
-      <section className="ra-radar relative overflow-hidden border-b border-[#ddd3bf] bg-[#fffdf8] py-12 sm:py-16 px-4 sm:px-6">
+      <section className="ra-radar relative overflow-hidden border-b border-[#ddd3bf] bg-[#fffdf8] text-slate-900 py-12 sm:py-16 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto text-center">
           <div className="h-7 w-64 bg-blue-50 rounded-full mx-auto mb-6 animate-pulse" />
           <div className="h-12 max-w-xl bg-slate-200/70 rounded-xl mx-auto mb-4 animate-pulse" />
@@ -190,7 +190,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       {/* Hero & Barre de recherche */}
-      <section className="ra-radar relative overflow-hidden border-b border-[#ddd3bf] bg-[#fffdf8] px-4 py-12 sm:px-6 sm:py-16">
+      <section className="ra-radar relative overflow-hidden border-b border-[#ddd3bf] bg-[#fffdf8] text-slate-900 px-4 py-12 sm:px-6 sm:py-16">
 
         <div className="relative max-w-5xl mx-auto">
           <div className="ra-kicker mb-5 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-blue-700">
