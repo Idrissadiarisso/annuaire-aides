@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { supabase, type Aide } from '@/lib/supabase';
+import { supabase, AIDE_LIST_COLUMNS, type Aide } from '@/lib/supabase';
 import { buildSitemapPaths } from '@/lib/taxonomy';
 import { selectQualifiedMetiers } from '@/lib/artisans';
 
@@ -51,7 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // fines défini dans src/lib/artisans.ts. Aucune page métier faible au sitemap.
   const { data: aidesCompletes } = await supabase
     .from('aides')
-    .select('*')
+    .select(AIDE_LIST_COLUMNS)
     .order('created_at', { ascending: false })
     .limit(2000);
   const artisanSelections = selectQualifiedMetiers(

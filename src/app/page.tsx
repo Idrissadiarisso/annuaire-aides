@@ -1,7 +1,7 @@
 ﻿import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
+import { supabase, Aide, AIDE_LIST_COLUMNS, estAideDisponible } from '@/lib/supabase';
 import {
   normalizeRegion,
   normalizeSector,
@@ -139,7 +139,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   } else {
     const { data, error } = await supabase
       .from('aides')
-      .select('*')
+      .select(AIDE_LIST_COLUMNS)
       .order('created_at', { ascending: false });
     if (error) {
       console.error('Erreur chargement aides:', error);

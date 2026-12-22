@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
-import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
+import { supabase, Aide, estAideDisponible, AIDE_LIST_COLUMNS } from '@/lib/supabase';
 import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 import {
   DEPARTEMENTS,
@@ -71,7 +71,7 @@ async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
 
   const { data } = await supabase
     .from('aides')
-    .select('*')
+    .select(AIDE_LIST_COLUMNS)
     .order('created_at', { ascending: false })
     .limit(2000);
 

@@ -1,5 +1,5 @@
 import { cacheLife } from 'next/cache';
-import { supabase, type Aide } from './supabase';
+import { supabase, AIDE_LIST_COLUMNS, type Aide } from './supabase';
 import {
   getMetier,
   selectAidesForMetier,
@@ -13,7 +13,7 @@ export async function getAllAidesForArtisans(): Promise<Aide[]> {
 
   const { data } = await supabase
     .from('aides')
-    .select('*')
+    .select(AIDE_LIST_COLUMNS)
     .order('created_at', { ascending: false })
     .limit(2000);
 

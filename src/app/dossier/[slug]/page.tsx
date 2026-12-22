@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Commander une trame de dossier', rob
 
 export default async function DossierPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { data } = await supabase.from('aides').select('*').eq('slug', slug).single();
+  const { data } = await supabase.from('aides').select('slug, titre_seo, lien_officiel, statut').eq('slug', slug).single();
   const aide = data as Aide | null;
   if (!aide || !estAideDisponible(aide)) notFound();
   const enabled = automationEnabled() && missingAutomationConfig().length === 0;
