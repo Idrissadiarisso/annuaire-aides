@@ -1,6 +1,7 @@
-﻿import { MetadataRoute } from 'next';
-import { supabase, estAideDisponible } from '@/lib/supabase';
-import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
+import { MetadataRoute } from 'next';
+import { supabase, type Aide } from '@/lib/supabase';
+import { buildSitemapPaths } from '@/lib/taxonomy';
+import { selectQualifiedMetiers } from '@/lib/artisans';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (
@@ -12,45 +13,65 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .select('slug, region, secteur, created_at, statut')
     .limit(5000);
 
-  // Fiches clôturées ou introuvables sur la source : hors sitemap.
-  const items = (aides || []).filter(estAideDisponible);
+  // URL routables uniquement, mêmes règles que les pages (voir
+  // buildSitemapPaths) : fiches disponibles à slug valide dédoublonnées,
+  // régions/secteurs canoniques alimentés par au moins une aide
+  // disponible. Aucun slug composite des champs libres, aucune page
+  // région sans aide réelle derrière (ex. /region/corse tant qu'aucune
+  // aide corse n'est répertoriée), aucun doublon.
+  const { aidePaths, regionPaths, secteurPaths } = buildSitemapPaths(aides || []);
 
-  const aideUrls: MetadataRoute.Sitemap = items
-    .filter((aide) => Boolean(aide.slug))
-    .map((aide) => ({
-      url: `${baseUrl}/aide/${aide.slug}`,
-      // Pas de champ updated_at dans les données : created_at est la
-      // seule date réelle disponible. Aucune date fictive.
-      ...(aide.created_at
-        ? { lastModified: new Date(aide.created_at) }
-        : {}),
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    }));
-
-  const uniqueRegions = Array.from(
-    new Set(items.map((i) => normalizeRegion(i.region)).filter(Boolean))
-  );
-  const uniqueSecteurs = Array.from(
-    new Set(items.map((i) => normalizeSector(i.secteur)).filter(Boolean))
-  );
+  const aideUrls: MetadataRoute.Sitemap = aidePaths.map(({ path, lastModified }) => ({
+    url: `${baseUrl}${path}`,
+    // Pas de champ updated_at dans les données : created_at est la
+    // seule date réelle disponible. Aucune date fictive.
+    ...(lastModified ? { lastModified } : {}),
+    changeFrequency: 'weekly' as const,
+    priority: 0.8,
+  }));
 
   // Pas de lastModified pour l'accueil, les régions et les secteurs :
   // aucune date de modification réelle n'est connue pour ces pages,
   // et un lastmod toujours « maintenant » finit ignoré par Google.
   // Les pages département sont volontairement absentes du sitemap
   // (noindex, follow) tant qu'elles n'ont pas de contenu local propre.
-  const regionUrls: MetadataRoute.Sitemap = uniqueRegions.map((region) => ({
-    url: `${baseUrl}/region/${toCategorySlug(region)}`,
+  const regionUrls: MetadataRoute.Sitemap = regionPaths.map((path) => ({
+    url: `${baseUrl}${path}`,
     changeFrequency: 'weekly',
     priority: 0.7,
   }));
 
-  const secteurUrls: MetadataRoute.Sitemap = uniqueSecteurs.map((secteur) => ({
-    url: `${baseUrl}/secteur/${toCategorySlug(secteur)}`,
+  const secteurUrls: MetadataRoute.Sitemap = secteurPaths.map((path) => ({
+    url: `${baseUrl}${path}`,
     changeFrequency: 'weekly',
     priority: 0.7,
   }));
+
+  // Pages métier artisans : uniquement celles qui passent le seuil anti-pages
+  // fines défini dans src/lib/artisans.ts. Aucune page métier faible au sitemap.
+  const { data: aidesCompletes } = await supabase
+    .from('aides')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(2000);
+  const artisanSelections = selectQualifiedMetiers(
+    (aidesCompletes as Aide[] | null) ?? [],
+  );
+  const artisanUrls: MetadataRoute.Sitemap =
+    artisanSelections.length === 0
+      ? []
+      : [
+          {
+            url: `${baseUrl}/artisans`,
+            changeFrequency: 'weekly',
+            priority: 0.8,
+          },
+          ...artisanSelections.map(({ metier }) => ({
+            url: `${baseUrl}/artisans/${metier.slug}`,
+            changeFrequency: 'weekly' as const,
+            priority: 0.8,
+          })),
+        ];
 
   return [
     {
@@ -58,6 +79,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily',
       priority: 1,
     },
+    // Pages de confiance : contenu propre, indexables. Les pages légales
+    // restent en noindex et hors sitemap.
+    { url: `${baseUrl}/a-propos`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/methode`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/contact`, changeFrequency: 'monthly', priority: 0.5 },
+    ...artisanUrls,
     ...regionUrls,
     ...secteurUrls,
     ...aideUrls,

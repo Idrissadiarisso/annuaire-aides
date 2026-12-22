@@ -8,6 +8,8 @@ import {
   toCategorySlug,
 } from '@/lib/taxonomy';
 import { DEPARTEMENTS } from '@/lib/departements';
+import EmailAlertsPanel from '@/components/EmailAlertsPanel';
+import SiteHeader from '@/components/SiteHeader';
 
 export const metadata: Metadata = {
   alternates: {
@@ -93,7 +95,7 @@ function buildPageHref(
 function CatalogueSkeleton() {
   return (
     <>
-      <section className="relative overflow-hidden bg-white border-b border-slate-200/70 py-14 sm:py-20 px-4 sm:px-6">
+      <section className="ra-radar relative overflow-hidden border-b border-[#ddd3bf] bg-[#fffdf8] py-12 sm:py-16 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto text-center">
           <div className="h-7 w-64 bg-blue-50 rounded-full mx-auto mb-6 animate-pulse" />
           <div className="h-12 max-w-xl bg-slate-200/70 rounded-xl mx-auto mb-4 animate-pulse" />
@@ -188,27 +190,26 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       {/* Hero & Barre de recherche */}
-      <section className="relative overflow-hidden bg-white border-b border-slate-200/70 py-14 sm:py-20 px-4 sm:px-6">
-        <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px] opacity-50 pointer-events-none" />
+      <section className="ra-radar relative overflow-hidden border-b border-[#ddd3bf] bg-[#fffdf8] px-4 py-12 sm:px-6 sm:py-16">
 
-        <div className="relative max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 text-xs font-semibold mb-6">
+        <div className="relative max-w-5xl mx-auto">
+          <div className="ra-kicker mb-5 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-blue-700">
             <span className="h-2 w-2 rounded-full bg-blue-600" />
             Subventions, prêts &amp; financements publics
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15] mb-4">
+          <h1 className="ra-display max-w-3xl text-4xl font-bold leading-[1.08] text-slate-900 sm:text-6xl mb-5">
             Trouvez les aides financières adaptées à votre projet
           </h1>
 
-          <p className="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto mb-10">
+          <p className="mb-8 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
             Filtrez instantanément les dispositifs publics par mot-clé,
             territoire et secteur d&apos;activité.
           </p>
 
           <form
             method="GET"
-            className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200/90 shadow-xl shadow-slate-900/5 grid grid-cols-1 md:grid-cols-12 gap-2.5 text-left"
+            className="ra-card grid grid-cols-1 gap-2.5 rounded-2xl p-2.5 text-left sm:p-3 md:grid-cols-12"
           >
             <div className="md:col-span-4">
               <label className="sr-only" htmlFor="q">
@@ -306,6 +307,14 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
               )}
             </div>
           </form>
+          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs font-semibold text-slate-600">
+            <li>✓ Lien officiel gratuit sur chaque fiche</li>
+            <li>✓ Montant, statut et dates quand ils sont connus</li>
+            <li>✓ Aucune garantie d’éligibilité : l’organisme décide</li>
+          </ul>
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">
+            Site privé d’information, non officiel. Dépôt gratuit auprès de l’organisme.
+          </p>
         </div>
       </section>
 
@@ -313,7 +322,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
       <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-7">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="ra-display text-2xl font-bold text-slate-900 sm:text-3xl">
               {totalCount}{' '}
               {totalCount > 1
                 ? 'dispositifs disponibles'
@@ -367,7 +376,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
                   <Link
                     key={aide.id}
                     href={`/aide/${aide.slug}`}
-                    className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+                    className="ra-card group flex flex-col justify-between rounded-2xl border-t-4 border-t-blue-600 p-6 transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -385,7 +394,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 mb-2.5">
+                      <h3 className="ra-display mb-2.5 text-xl font-bold leading-snug text-slate-900 transition-colors line-clamp-2 group-hover:text-blue-700">
                         {titreLabel}
                       </h3>
 
@@ -474,10 +483,21 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
         )}
       </section>
 
+      <section className="max-w-6xl mx-auto pb-10 px-4 sm:px-6">
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="ra-radar rounded-2xl bg-slate-900 p-6 text-white sm:p-8">
+            <h2 className="text-xl font-extrabold">Ne ratez plus une aide pour votre activité</h2>
+            <p className="mt-2 text-sm text-blue-100 leading-relaxed">Alertes gratuites pour artisans, commerçants, créateurs et repreneurs. Confirmation par e-mail, désinscription en un clic.</p>
+            <Link href="/artisans" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50">Voir les aides par métier →</Link>
+          </div>
+          <div className="ra-card rounded-2xl p-6 sm:p-8"><EmailAlertsPanel /></div>
+        </div>
+      </section>
+
       {/* Accès rapide SEO par territoire, département et secteur */}
       {(regions.length > 0 || secteurs.length > 0 || featuredAides.length > 0) && (
         <section className="max-w-6xl mx-auto pb-16 px-4 sm:px-6">
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 space-y-8">
+          <div className="ra-card rounded-2xl p-6 sm:p-8 space-y-8">
             {!hasFilters && featuredAides.length > 0 && (
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
@@ -599,23 +619,8 @@ export default function HomePage({
   searchParams: SearchParams;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 selection:bg-blue-600 selection:text-white">
-      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              RA
-            </span>
-            <span className="font-bold tracking-tight text-slate-900 text-base">
-              Radar Aides
-            </span>
-          </Link>
-
-          <span className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-            Financements publics
-          </span>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col bg-[#f6f1e7] text-slate-900 selection:bg-blue-600 selection:text-white">
+      <SiteHeader />
 
       <main className="flex-1">
         <Suspense fallback={<CatalogueSkeleton />}>
@@ -623,17 +628,6 @@ export default function HomePage({
         </Suspense>
       </main>
 
-      <footer className="bg-white border-t border-slate-200/80 py-8 px-4 sm:px-6 text-sm text-slate-500">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="font-medium text-slate-700">
-            Radar Aides — Répertoire des financements publics
-          </p>
-          <p className="text-xs">
-            Vérifiez toujours les conditions finales auprès de l&apos;organisme
-            instructeur.
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }
