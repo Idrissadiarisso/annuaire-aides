@@ -146,6 +146,26 @@ async function getAideBySlug(slug: string): Promise<Aide | null> {
   return ((data as Aide[] | null) || [])[0] ?? null;
 }
 
+type SimilarCandidate = Pick<
+  Aide,
+  'id' | 'titre_seo' | 'slug' | 'region' | 'secteur' | 'montant_resume' | 'statut'
+>;
+
+// Pool de candidates partagé par toutes les fiches, une seule requête
+// mise en cache. Avant : chaque fiche pré-générée (854) relançait la
+// même requête limit(120) au build.
+async function getSimilarCandidates(): Promise<SimilarCandidate[]> {
+  'use cache';
+  cacheLife({ revalidate: 300 });
+
+  const { data } = await supabase
+    .from('aides')
+    .select('id, titre_seo, slug, region, secteur, montant_resume, statut')
+    .limit(120);
+
+  return (data as SimilarCandidate[] | null) || [];
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -229,13 +249,11 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const dateOuvertureLabel = formatDateFr(currentAide.date_ouverture);
   const dateVerificationLabel = formatDateFr(currentAide.date_verification);
 
-  const { data: candidates } = await supabase
-    .from('aides')
-    .select('id, titre_seo, slug, region, secteur, montant_resume, statut')
-    .neq('id', currentAide.id)
-    .limit(120);
+  const candidates = await getSimilarCandidates();
 
-  const allCandidates = (candidates || []).filter(estAideDisponible);
+  const allCandidates = candidates.filter(
+    (item) => item.id !== currentAide.id && estAideDisponible(item)
+  );
   const sameRegionAndSector = allCandidates.filter(
     (item) =>
       normalizeRegion(item.region) === regionLabel &&

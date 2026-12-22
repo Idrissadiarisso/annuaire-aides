@@ -2,8 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
-import { cacheLife } from 'next/cache';
-import { supabase, Aide, estAideDisponible, AIDE_LIST_COLUMNS } from '@/lib/supabase';
+import { Aide, estAideDisponible } from '@/lib/supabase';
+import { getCatalogueAides, MAX_CARTES_LISTE } from '@/lib/catalogue';
 import {
   CANONICAL_SECTORS,
   getSectorEditorial,
@@ -76,16 +76,8 @@ function getAllSecteurs(): string[] {
 }
 
 async function getAidesBySecteur(secteur: string): Promise<Aide[]> {
-  'use cache';
-  cacheLife({ revalidate: 300 });
-
-  const { data } = await supabase
-    .from('aides')
-    .select(AIDE_LIST_COLUMNS)
-    .order('created_at', { ascending: false })
-    .limit(2000);
-
-  return ((data as Aide[] | null) || []).filter(
+  const aides = await getCatalogueAides();
+  return aides.filter(
     (aide) =>
       estAideDisponible(aide) && normalizeSector(aide.secteur) === secteur
   );
@@ -226,8 +218,16 @@ async function SecteurContent({
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {aides.map((aide) => {
+        <>
+          {aides.length > MAX_CARTES_LISTE && (
+            <p className="mb-6 text-sm text-slate-500">
+              Affichage des {MAX_CARTES_LISTE} premiers dispositifs sur{' '}
+              {aides.length}. Affinez par mot-clé, territoire ou secteur
+              depuis la recherche de l’accueil pour voir les autres.
+            </p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {aides.slice(0, MAX_CARTES_LISTE).map((aide) => {
             const regionLabel = normalizeRegion(aide.region);
             const secteurLabel = normalizeSector(aide.secteur);
             const titreLabel = cleanText(aide.titre_seo);
@@ -291,7 +291,8 @@ async function SecteurContent({
               </Link>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       <section className="mt-12 ra-card rounded-2xl p-6 sm:p-8">

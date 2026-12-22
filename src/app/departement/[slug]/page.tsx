@@ -2,8 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
-import { cacheLife } from 'next/cache';
-import { supabase, Aide, estAideDisponible, AIDE_LIST_COLUMNS } from '@/lib/supabase';
+import { Aide, estAideDisponible } from '@/lib/supabase';
+import { getCatalogueAides, MAX_CARTES_LISTE } from '@/lib/catalogue';
 import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 import {
   DEPARTEMENTS,
@@ -66,16 +66,9 @@ function renderHighlightedMontant(text: string) {
 }
 
 async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
-  'use cache';
-  cacheLife({ revalidate: 300 });
+  const catalogue = await getCatalogueAides();
 
-  const { data } = await supabase
-    .from('aides')
-    .select(AIDE_LIST_COLUMNS)
-    .order('created_at', { ascending: false })
-    .limit(2000);
-
-  const filtered = ((data as Aide[] | null) || []).filter((aide) => {
+  const filtered = catalogue.filter((aide) => {
     if (!estAideDisponible(aide)) return false;
     const aideRegion = normalizeRegion(aide.region);
     return aideRegion === dept.region || aideRegion === 'France entière';
@@ -90,9 +83,15 @@ async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
 }
 
 export async function generateStaticParams() {
-  return DEPARTEMENTS.map((dept) => ({
-    slug: dept.slug,
-  }));
+  // Aucun département pré-généré au build : ces 101 pages sont en
+  // noindex (contenu quasi-dupliqué région + France entière) et
+  // chacune rendait ~340 cartes. Elles sont générées à la demande
+  // puis mises en cache (dynamicParams par défaut), URLs inchangées.
+  // Les pré-générer a contribué à l'échec de build du 2026-12-22
+  // (RangeError: Invalid string length en génération statique).
+  // Cache Components exige au moins un paramètre pour valider la
+  // route au build : un seul département est pré-généré.
+  return [{ slug: DEPARTEMENTS[0].slug }];
 }
 
 export async function generateMetadata({
@@ -264,8 +263,16 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {aides.map((aide) => {
+        <>
+          {aides.length > MAX_CARTES_LISTE && (
+            <p className="mb-6 text-sm text-slate-500">
+              Affichage des {MAX_CARTES_LISTE} premiers dispositifs sur{' '}
+              {aides.length}. Affinez par mot-clé, territoire ou secteur
+              depuis la recherche de l’accueil pour voir les autres.
+            </p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {aides.slice(0, MAX_CARTES_LISTE).map((aide) => {
             const regionLabel = normalizeRegion(aide.region);
             const secteurLabel = normalizeSector(aide.secteur);
             const titreLabel = cleanText(aide.titre_seo);
@@ -329,7 +336,8 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
               </Link>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       <section className="mt-12 ra-card rounded-2xl p-6 sm:p-8">
