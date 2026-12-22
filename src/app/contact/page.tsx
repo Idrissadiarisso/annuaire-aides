@@ -24,7 +24,7 @@ export default function ContactPage() {
             semble faux : chaque signalement est vérifié par rapport à la source officielle.
           </p>
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
-            Adresse e-mail de contact : [À COMPLÉTER — adresse publique de contact].
+            Adresse e-mail de contact : <a href="mailto:lead.automatisation@gmail.com" className="font-medium text-blue-700 hover:underline">lead.automatisation@gmail.com</a>.
           </p>
         </section>
         <section className="space-y-2">

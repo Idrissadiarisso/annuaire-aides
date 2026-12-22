@@ -20,9 +20,9 @@ test('confiance : pages à propos, méthode et contact présentes et honnêtes',
 
   const contact = source('src/app/contact/page.tsx');
   assert.match(contact, /Signaler une fiche fausse ou périmée/);
-  // Aucune adresse publique inventée : le champ reste à compléter.
-  assert.match(contact, /À COMPLÉTER — adresse publique de contact/);
-  assert.doesNotMatch(contact, /[\w.+-]+@[\w-]+\.[\w.]+/);
+  // Adresse publique choisie par l'utilisateur le 2026-12-22.
+  assert.match(contact, /mailto:lead\.automatisation@gmail\.com/);
+  assert.doesNotMatch(contact, /À COMPLÉTER/);
 });
 
 test('confiance : liens footer/header et sitemap', () => {

@@ -19,7 +19,7 @@ export default function MentionsLegalesPage() {
         <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Éditeur</h2>
         <p>Éditeur du site Radar Aides : [À COMPLÉTER — nom ou raison sociale].</p>
         <p>Adresse : [À COMPLÉTER]. SIRET : [À COMPLÉTER].</p>
-        <p>E-mail de contact : [À COMPLÉTER].</p>
+        <p>E-mail de contact : <a href="mailto:lead.automatisation@gmail.com" className="font-medium text-blue-700 hover:underline">lead.automatisation@gmail.com</a>.</p>
         <p>Directeur ou directrice de la publication : [À COMPLÉTER].</p>
       </section>
       <section className="space-y-2">

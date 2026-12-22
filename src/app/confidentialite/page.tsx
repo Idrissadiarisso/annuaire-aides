@@ -18,7 +18,7 @@ export default function ConfidentialitePage() {
       <section className="space-y-2">
         <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Responsable de traitement</h2>
         <p>Responsable de traitement : [À COMPLÉTER — identité et adresse].</p>
-        <p>Contact données personnelles : [À COMPLÉTER — e-mail].</p>
+        <p>Contact données personnelles : <a href="mailto:lead.automatisation@gmail.com" className="font-medium text-blue-700 hover:underline">lead.automatisation@gmail.com</a>.</p>
       </section>
       <section className="space-y-2">
         <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Données utilisées</h2>

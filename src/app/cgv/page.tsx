@@ -18,7 +18,7 @@ export default function CgvPage() {
       <section className="space-y-2">
         <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Vendeur</h2>
         <p>Vendeur : [À COMPLÉTER — nom ou raison sociale, adresse, SIRET].</p>
-        <p>Support : [À COMPLÉTER — e-mail]. Médiateur, si requis : [À COMPLÉTER].</p>
+        <p>Support : <a href="mailto:lead.automatisation@gmail.com" className="font-medium text-blue-700 hover:underline">lead.automatisation@gmail.com</a>. Médiateur, si requis : [À COMPLÉTER].</p>
       </section>
       <section className="space-y-2">
         <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Produit</h2>
