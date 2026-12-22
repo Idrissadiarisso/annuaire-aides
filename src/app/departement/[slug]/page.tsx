@@ -2,14 +2,15 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
-import { cacheLife } from 'next/cache';
-import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
+import { Aide, estAideDisponible } from '@/lib/supabase';
+import { getCatalogueAides, MAX_CARTES_LISTE } from '@/lib/catalogue';
 import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 import {
   DEPARTEMENTS,
   DepartementInfo,
   resolveDepartementFromSlug,
 } from '@/lib/departements';
+import SiteHeader from '@/components/SiteHeader';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -65,16 +66,9 @@ function renderHighlightedMontant(text: string) {
 }
 
 async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
-  'use cache';
-  cacheLife({ revalidate: 300 });
+  const catalogue = await getCatalogueAides();
 
-  const { data } = await supabase
-    .from('aides')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(2000);
-
-  const filtered = ((data as Aide[] | null) || []).filter((aide) => {
+  const filtered = catalogue.filter((aide) => {
     if (!estAideDisponible(aide)) return false;
     const aideRegion = normalizeRegion(aide.region);
     return aideRegion === dept.region || aideRegion === 'France entière';
@@ -89,9 +83,15 @@ async function getAidesForDepartement(dept: DepartementInfo): Promise<Aide[]> {
 }
 
 export async function generateStaticParams() {
-  return DEPARTEMENTS.map((dept) => ({
-    slug: dept.slug,
-  }));
+  // Aucun département pré-généré au build : ces 101 pages sont en
+  // noindex (contenu quasi-dupliqué région + France entière) et
+  // chacune rendait ~340 cartes. Elles sont générées à la demande
+  // puis mises en cache (dynamicParams par défaut), URLs inchangées.
+  // Les pré-générer a contribué à l'échec de build du 2026-12-22
+  // (RangeError: Invalid string length en génération statique).
+  // Cache Components exige au moins un paramètre pour valider la
+  // route au build : un seul département est pré-généré.
+  return [{ slug: DEPARTEMENTS[0].slug }];
 }
 
 export async function generateMetadata({
@@ -235,11 +235,11 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
         </span>
       </nav>
 
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-10 mb-10">
+      <div className="ra-radar ra-card mb-10 rounded-2xl p-6 sm:p-10">
         <span className="inline-flex items-center text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full mb-4">
           Département {dept.code} • {dept.region}
         </span>
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 mb-3">
+        <h1 className="ra-display mb-3 text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
           Aides et subventions — {dept.name} ({dept.code})
         </h1>
         <p className="text-slate-600 text-sm sm:text-base max-w-2xl">
@@ -251,7 +251,7 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
       </div>
 
       {aides.length === 0 ? (
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center">
+        <div className="ra-card rounded-2xl p-10 text-center">
           <p className="text-slate-700 font-semibold mb-4">
             Aucune aide disponible pour ce département pour le moment.
           </p>
@@ -263,8 +263,16 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {aides.map((aide) => {
+        <>
+          {aides.length > MAX_CARTES_LISTE && (
+            <p className="mb-6 text-sm text-slate-500">
+              Affichage des {MAX_CARTES_LISTE} premiers dispositifs sur{' '}
+              {aides.length}. Affinez par mot-clé, territoire ou secteur
+              depuis la recherche de l’accueil pour voir les autres.
+            </p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {aides.slice(0, MAX_CARTES_LISTE).map((aide) => {
             const regionLabel = normalizeRegion(aide.region);
             const secteurLabel = normalizeSector(aide.secteur);
             const titreLabel = cleanText(aide.titre_seo);
@@ -276,7 +284,7 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
               <Link
                 key={aide.id}
                 href={`/aide/${aide.slug}`}
-                className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+                className="ra-card group flex flex-col justify-between rounded-2xl border-t-4 border-t-blue-600 p-6 transition hover:-translate-y-0.5 hover:border-blue-300"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -294,7 +302,7 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
                     </span>
                   </div>
 
-                  <h2 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 mb-2.5">
+                  <h2 className="ra-display mb-2.5 text-xl font-bold leading-snug text-slate-900 transition-colors line-clamp-2 group-hover:text-blue-700">
                     {titreLabel}
                   </h2>
 
@@ -328,10 +336,11 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
               </Link>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
-      <section className="mt-12 bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8">
+      <section className="mt-12 ra-card rounded-2xl p-6 sm:p-8">
         <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3">
           Financer un projet dans le {dept.name} ({dept.code})
         </h2>
@@ -400,26 +409,8 @@ export default async function DepartementPage({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
-      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              RA
-            </span>
-            <span className="font-bold tracking-tight text-slate-900 text-base">
-              Radar Aides
-            </span>
-          </Link>
-
-          <Link
-            href="/"
-            className="text-xs font-semibold text-blue-600 hover:underline"
-          >
-            ← Tous les dispositifs
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col bg-[#f6f1e7] text-slate-900">
+      <SiteHeader />
 
       <Suspense fallback={<DepartementSkeleton />}>
         <DepartementContent dept={dept} />

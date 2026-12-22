@@ -1,8 +1,30 @@
 @import "tailwindcss";
 
+/*
+ * Radar Aides — identité visuelle préparée pour validation.
+ * Direction : éditorial, clair et rassurant. Papier chaud, encre bleu nuit,
+ * vert de confiance pour l'argent/les statuts, ambre réservé aux alertes.
+ * Les palettes Tailwind existantes sont réinterprétées ici pour que toutes
+ * les pages (anciennes et nouvelles) partagent la même identité sans changer
+ * les URLs, les titres SEO/H1 ni la structure de contenu.
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Thème clair uniquement : sans cette déclaration, les navigateurs en
+     mode sombre forcé inversent les fonds clairs en noir sans inverser
+     le texte bleu nuit, ce qui rend le hero illisible (constat preview
+     du 2026-12-22). `only` interdit cette inversion automatique. */
+  color-scheme: light only;
+  --background: #f6f1e7;
+  --foreground: #14243d;
+  --ra-paper: #f6f1e7;
+  --ra-surface: #fffdf8;
+  --ra-ink: #10233f;
+  --ra-ink-soft: #40536d;
+  --ra-line: #ddd3bf;
+  --ra-teal: #0b6b5d;
+  --ra-teal-dark: #084f45;
+  --ra-amber: #b7791f;
 }
 
 @theme inline {
@@ -10,17 +32,115 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Neutres chauds (remplacent le gris-bleu générique) */
+  --color-slate-50: #faf7ef;
+  --color-slate-100: #f1eadb;
+  --color-slate-200: #e3dac6;
+  --color-slate-300: #cfc2a6;
+  --color-slate-400: #8a7f68;
+  --color-slate-500: #6b7280;
+  --color-slate-600: #4b5a6e;
+  --color-slate-700: #34465e;
+  --color-slate-800: #1d3049;
+  --color-slate-900: #10233f;
+  --color-slate-950: #0a1830;
+
+  /* Bleu d'action -> bleu nuit / sarcelle, moins « SaaS générique » */
+  --color-blue-50: #e9f2ef;
+  --color-blue-100: #d3e6df;
+  --color-blue-200: #a9cdc2;
+  --color-blue-300: #74aa9c;
+  --color-blue-400: #3d8574;
+  --color-blue-500: #146c5c;
+  --color-blue-600: #0b6b5d;
+  --color-blue-700: #084f45;
+  --color-blue-800: #0a3f38;
+  --color-blue-900: #10233f;
+  --color-blue-950: #0a1830;
+
+  --color-indigo-600: #14532d;
+  --color-indigo-700: #0b6b5d;
+
+  /* Vert argent / statut */
+  --color-emerald-50: #edf6ec;
+  --color-emerald-100: #d9ecd4;
+  --color-emerald-200: #b5d9ad;
+  --color-emerald-300: #86bd7d;
+  --color-emerald-600: #2e7d32;
+  --color-emerald-700: #256b2b;
+  --color-emerald-900: #173d1d;
+  --color-emerald-950: #102a15;
+
+  /* Ambre alerte */
+  --color-amber-50: #fdf3df;
+  --color-amber-100: #f9e5ba;
+  --color-amber-200: #f0cf8a;
+  --color-amber-800: #7a5310;
+  --color-amber-900: #5f400c;
+  --color-amber-950: #42300a;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #0b6b5d;
+  color: #fffdf8;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(183, 121, 31, 0.55);
+  outline-offset: 2px;
+}
+
+/* Titres éditoriaux : serif de système, aucun chargement externe. */
+.ra-display {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+}
+
+/* Motif radar discret, en CSS pur (aucune image à charger). */
+.ra-radar {
+  background-image:
+    radial-gradient(circle at 82% 18%, transparent 0 54px, rgba(11, 107, 93, 0.16) 55px 56px, transparent 57px),
+    radial-gradient(circle at 82% 18%, transparent 0 104px, rgba(11, 107, 93, 0.12) 105px 106px, transparent 107px),
+    radial-gradient(circle at 82% 18%, transparent 0 158px, rgba(11, 107, 93, 0.09) 159px 160px, transparent 161px),
+    radial-gradient(circle at 82% 18%, rgba(183, 121, 31, 0.5) 0 4px, transparent 5px);
+}
+
+.ra-card {
+  background: var(--ra-surface);
+  border: 1px solid var(--ra-line);
+  box-shadow: 0 1px 2px rgba(16, 35, 63, 0.05), 0 12px 32px -24px rgba(16, 35, 63, 0.35);
+}
+
+.ra-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

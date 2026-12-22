@@ -25,6 +25,16 @@ export interface Aide {
 }
 
 /**
+ * Colonnes des pages listes (accueil, région, secteur, département,
+ * artisans, sitemap). Jamais contenu_markdown : charger le texte complet
+ * des 854 fiches à chaque requête a épuisé le quota d'egress Supabase
+ * (projet restreint, constat du 2026-12-22). Les cartes n'utilisent que
+ * ces colonnes ; la fiche détail charge sa ligne complète séparément.
+ */
+export const AIDE_LIST_COLUMNS =
+  'id, titre_seo, slug, meta_description, region, secteur, montant_resume, financeurs, lien_officiel, statut, date_ouverture, date_limite, date_verification, created_at';
+
+/**
  * Une aide est affichable dans les listes si elle n'est ni clôturée ni
  * introuvable sur la source. Un statut null (fiche pas encore vérifiée)
  * reste visible : on ne masque que ce qu'on sait mort.

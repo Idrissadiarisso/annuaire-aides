@@ -2,16 +2,18 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
-import { cacheLife } from 'next/cache';
-import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
+import { Aide, estAideDisponible } from '@/lib/supabase';
+import { getCatalogueAides, MAX_CARTES_LISTE } from '@/lib/catalogue';
 import {
+  CANONICAL_SECTORS,
   getSectorEditorial,
   normalizeRegion,
   normalizeSector,
-  resolveCategoryFromSlug,
+  resolveCanonicalSector,
   resolveSectorAlias,
   toCategorySlug,
 } from '@/lib/taxonomy';
+import SiteHeader from '@/components/SiteHeader';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -66,40 +68,25 @@ function renderHighlightedMontant(text: string) {
   });
 }
 
-async function getAllSecteurs(): Promise<string[]> {
-  'use cache';
-  cacheLife({ revalidate: 300 });
-
-  const { data } = await supabase.from('aides').select('secteur').limit(2000);
-  return Array.from(
-    new Set(
-      (data || [])
-        .map((row) => normalizeSector(row.secteur))
-        .filter(Boolean)
-    )
-  ).sort();
+// Secteurs canoniques fermés : la résolution d'une page secteur ne
+// dépend plus des données. Seuls les slugs composites non canoniques
+// restent en vrai 404 et ne sont jamais émis au sitemap.
+function getAllSecteurs(): string[] {
+  return [...CANONICAL_SECTORS].sort();
 }
 
 async function getAidesBySecteur(secteur: string): Promise<Aide[]> {
-  'use cache';
-  cacheLife({ revalidate: 300 });
-
-  const { data } = await supabase
-    .from('aides')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(2000);
-
-  return ((data as Aide[] | null) || []).filter(
+  const aides = await getCatalogueAides();
+  return aides.filter(
     (aide) =>
       estAideDisponible(aide) && normalizeSector(aide.secteur) === secteur
   );
 }
 
 export async function generateStaticParams() {
-  const secteurs = await getAllSecteurs();
+  const secteurs = getAllSecteurs();
   if (secteurs.length === 0) {
-    return [{ slug: 'environnement' }];
+    return [{ slug: 'transition-ecologique-eau-energie' }];
   }
   return secteurs.map((secteur) => ({
     slug: toCategorySlug(secteur),
@@ -112,11 +99,8 @@ export async function generateMetadata({
   params: PageParams;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const secteurs = await getAllSecteurs();
   const alias = resolveSectorAlias(slug);
-  const secteur =
-    resolveCategoryFromSlug(secteurs, slug) ??
-    (alias && secteurs.includes(alias) ? alias : null);
+  const secteur = resolveCanonicalSector(slug) ?? alias;
 
   if (!secteur) {
     return { title: 'Secteur introuvable' };
@@ -205,11 +189,11 @@ async function SecteurContent({
         <span className="text-slate-800">{secteur}</span>
       </nav>
 
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-10 mb-10">
+      <div className="ra-radar ra-card mb-10 rounded-2xl p-6 sm:p-10">
         <span className="inline-flex items-center text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full mb-4">
           Secteur • {secteur}
         </span>
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 mb-3">
+        <h1 className="ra-display mb-3 text-4xl font-bold leading-tight text-slate-900 sm:text-5xl">
           Aides et subventions — {secteur}
         </h1>
         <p className="text-slate-600 text-sm sm:text-base max-w-2xl">
@@ -222,7 +206,7 @@ async function SecteurContent({
       </div>
 
       {aides.length === 0 ? (
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center">
+        <div className="ra-card rounded-2xl p-10 text-center">
           <p className="text-slate-700 font-semibold mb-4">
             Aucune aide disponible pour ce secteur pour le moment.
           </p>
@@ -234,8 +218,16 @@ async function SecteurContent({
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {aides.map((aide) => {
+        <>
+          {aides.length > MAX_CARTES_LISTE && (
+            <p className="mb-6 text-sm text-slate-500">
+              Affichage des {MAX_CARTES_LISTE} premiers dispositifs sur{' '}
+              {aides.length}. Affinez par mot-clé, territoire ou secteur
+              depuis la recherche de l’accueil pour voir les autres.
+            </p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {aides.slice(0, MAX_CARTES_LISTE).map((aide) => {
             const regionLabel = normalizeRegion(aide.region);
             const secteurLabel = normalizeSector(aide.secteur);
             const titreLabel = cleanText(aide.titre_seo);
@@ -247,7 +239,7 @@ async function SecteurContent({
               <Link
                 key={aide.id}
                 href={`/aide/${aide.slug}`}
-                className="group bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+                className="ra-card group flex flex-col justify-between rounded-2xl border-t-4 border-t-blue-600 p-6 transition hover:-translate-y-0.5 hover:border-blue-300"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -265,7 +257,7 @@ async function SecteurContent({
                     </span>
                   </div>
 
-                  <h2 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 mb-2.5">
+                  <h2 className="ra-display mb-2.5 text-xl font-bold leading-snug text-slate-900 transition-colors line-clamp-2 group-hover:text-blue-700">
                     {titreLabel}
                   </h2>
 
@@ -299,10 +291,11 @@ async function SecteurContent({
               </Link>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
-      <section className="mt-12 bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8">
+      <section className="mt-12 ra-card rounded-2xl p-6 sm:p-8">
         <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3">
           Comprendre les financements — {secteur}
         </h2>
@@ -346,14 +339,13 @@ async function SecteurContent({
 
 export default async function SecteurPage({ params }: { params: PageParams }) {
   const { slug } = await params;
-  const secteurs = await getAllSecteurs();
-  const secteur = resolveCategoryFromSlug(secteurs, slug);
+  const secteur = resolveCanonicalSector(slug);
 
   if (!secteur) {
     // Redirection uniquement pour les alias explicitement connus.
     // Tout autre slug inconnu = vrai 404 (aucun repli générique).
     const alias = resolveSectorAlias(slug);
-    if (alias && secteurs.includes(alias)) {
+    if (alias) {
       permanentRedirect(`/secteur/${toCategorySlug(alias)}`);
     }
 
@@ -366,26 +358,8 @@ export default async function SecteurPage({ params }: { params: PageParams }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
-      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              RA
-            </span>
-            <span className="font-bold tracking-tight text-slate-900 text-base">
-              Radar Aides
-            </span>
-          </Link>
-
-          <Link
-            href="/"
-            className="text-xs font-semibold text-blue-600 hover:underline"
-          >
-            ← Tous les dispositifs
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col bg-[#f6f1e7] text-slate-900">
+      <SiteHeader />
 
       <Suspense fallback={<CategorySkeleton />}>
         <SecteurContent secteur={secteur} slug={canonicalSlug} />

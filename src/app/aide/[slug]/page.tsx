@@ -6,12 +6,17 @@ import { Metadata } from 'next';
 import { cacheLife } from 'next/cache';
 import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
 import {
+  buildAideHref,
+  isValidAideSlug,
   normalizeRegion,
   normalizeSector,
+  sanitizeExternalHref,
+  sanitizeHref,
   toCategorySlug,
 } from '@/lib/taxonomy';
 import { DEPARTEMENTS } from '@/lib/departements';
 import DossierOfferModal from '@/components/DossierOfferModal';
+import SiteHeader from '@/components/SiteHeader';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -107,26 +112,58 @@ export async function generateStaticParams() {
     .select('slug')
     .limit(2000);
 
-  if (!aides || aides.length === 0) {
+  const slugs = Array.from(
+    new Set((aides || []).map((aide) => aide.slug).filter(isValidAideSlug))
+  );
+
+  if (slugs.length === 0) {
     return [{ slug: 'exemple' }];
   }
 
-  return aides.map((aide) => ({
-    slug: aide.slug,
-  }));
+  return slugs.map((slug) => ({ slug }));
 }
 
 async function getAideBySlug(slug: string): Promise<Aide | null> {
   'use cache';
   cacheLife({ revalidate: 300 });
 
-  const { data } = await supabase
+  if (!isValidAideSlug(slug)) return null;
+
+  // limit(1) plutôt que single() : un slug en double ou une erreur
+  // PostgREST ne doit pas transformer une fiche existante en 404.
+  const { data, error } = await supabase
     .from('aides')
     .select('*')
     .eq('slug', slug)
-    .single();
+    .order('id', { ascending: true })
+    .limit(1);
 
-  return (data as Aide | null) ?? null;
+  if (error) {
+    console.error('Erreur lecture fiche aide:', slug, error.message);
+    return null;
+  }
+
+  return ((data as Aide[] | null) || [])[0] ?? null;
+}
+
+type SimilarCandidate = Pick<
+  Aide,
+  'id' | 'titre_seo' | 'slug' | 'region' | 'secteur' | 'montant_resume' | 'statut'
+>;
+
+// Pool de candidates partagé par toutes les fiches, une seule requête
+// mise en cache. Avant : chaque fiche pré-générée (854) relançait la
+// même requête limit(120) au build.
+async function getSimilarCandidates(): Promise<SimilarCandidate[]> {
+  'use cache';
+  cacheLife({ revalidate: 300 });
+
+  const { data } = await supabase
+    .from('aides')
+    .select('id, titre_seo, slug, region, secteur, montant_resume, statut')
+    .limit(120);
+
+  return (data as SimilarCandidate[] | null) || [];
 }
 
 export async function generateMetadata({
@@ -204,6 +241,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const financeursText =
     cleanText(currentAide.financeurs) || 'Organisme public';
   const disponible = estAideDisponible(currentAide);
+  const lienOfficiel = sanitizeExternalHref(currentAide.lien_officiel);
   const statutLabel = currentAide.statut
     ? STATUT_LABELS[currentAide.statut]
     : null;
@@ -211,13 +249,11 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const dateOuvertureLabel = formatDateFr(currentAide.date_ouverture);
   const dateVerificationLabel = formatDateFr(currentAide.date_verification);
 
-  const { data: candidates } = await supabase
-    .from('aides')
-    .select('id, titre_seo, slug, region, secteur, montant_resume, statut')
-    .neq('id', currentAide.id)
-    .limit(120);
+  const candidates = await getSimilarCandidates();
 
-  const allCandidates = (candidates || []).filter(estAideDisponible);
+  const allCandidates = candidates.filter(
+    (item) => item.id !== currentAide.id && estAideDisponible(item)
+  );
   const sameRegionAndSector = allCandidates.filter(
     (item) =>
       normalizeRegion(item.region) === regionLabel &&
@@ -320,7 +356,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         </Link>
       </nav>
 
-      <article className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-10 shadow-xs">
+      <article className="ra-card rounded-2xl p-6 sm:p-10">
         <div className="flex flex-wrap gap-2 mb-4">
           <Link
             href={`/region/${regionSlug}`}
@@ -336,7 +372,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           </Link>
         </div>
 
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight mb-4">
+        <h1 className="ra-display mb-4 text-3xl font-bold leading-tight text-slate-900 sm:text-[2.6rem]">
           {titreClean}
         </h1>
 
@@ -365,22 +401,26 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           </div>
         )}
 
-        {currentAide.lien_officiel && disponible && (
+        {lienOfficiel && disponible && (
           <div className="mb-8">
             <a
-              href={currentAide.lien_officiel}
+              href={lienOfficiel}
               target="_blank"
               rel="noopener noreferrer nofollow"
               className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition"
             >
               Site officiel ↗
             </a>
+            <p className="mt-2 text-xs text-slate-500">
+              Dépôt gratuit auprès de l’organisme. Radar Aides est un site privé
+              d’information, non officiel.
+            </p>
           </div>
         )}
 
         {/* Encadré En bref */}
-        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 sm:p-6 mb-8">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-4">
+        <div className="mb-8 rounded-2xl border border-[#ddd3bf] bg-[#faf7ef] p-5 sm:p-6">
+          <p className="ra-kicker mb-4 text-blue-700">
             En bref
           </p>
 
@@ -427,13 +467,13 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
               </Link>
             </div>
 
-            {statutLabel && (
+            {(
               <div className="bg-white border border-slate-200/70 rounded-xl p-4 md:col-span-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Statut et dates
+                  Statut, dates et source
                 </p>
                 <p className="text-sm font-medium text-slate-800 leading-relaxed">
-                  Statut : {statutLabel}
+                  {statutLabel ? `Statut : ${statutLabel}` : 'Statut : à vérifier sur le site officiel'}
                   {currentAide.statut === 'a_venir' && dateOuvertureLabel
                     ? ` · Ouverture : ${dateOuvertureLabel}`
                     : ''}
@@ -444,6 +484,18 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
                     ? ` · Dernière vérification : ${dateVerificationLabel}`
                     : ''}
                 </p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                  Source des données : Aides-territoires (données publiques).
+                  Conditions et dépôt sur le site officiel de l’organisme,
+                  gratuitement.{' '}
+                  <Link href="/methode" className="font-medium text-blue-700 hover:underline">
+                    Notre méthode
+                  </Link>
+                  {' · '}
+                  <Link href="/contact" className="font-medium text-blue-700 hover:underline">
+                    Signaler une erreur
+                  </Link>
+                </p>
               </div>
             )}
           </div>
@@ -453,7 +505,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           <ReactMarkdown
             components={{
               h2: ({ children }) => (
-                <h2 className="text-xl font-bold text-slate-900 mt-8 mb-3 pt-5 border-t border-slate-100 first:mt-0 first:pt-0 first:border-none">
+                <h2 className="ra-display mt-10 mb-3 border-t border-[#e3dac6] pt-6 text-2xl font-bold text-slate-900 first:mt-0 first:border-none first:pt-0">
                   {children}
                 </h2>
               ),
@@ -472,6 +524,24 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
                   {children}
                 </ol>
               ),
+              a: ({ href, children }) => {
+                // Aucun lien parasite issu des données (/&, /$, slug vide,
+                // javascript:) ne doit être rendu comme lien interne.
+                const cleanHref = sanitizeHref(href);
+                if (!cleanHref) return <span>{children}</span>;
+                const external = /^https?:\/\//i.test(cleanHref);
+                return (
+                  <a
+                    href={cleanHref}
+                    {...(external
+                      ? { target: '_blank', rel: 'noopener noreferrer nofollow' }
+                      : {})}
+                    className="font-medium text-blue-700 hover:underline"
+                  >
+                    {children}
+                  </a>
+                );
+              },
               strong: ({ children }) => (
                 <strong className="font-semibold text-slate-900">
                   {children}
@@ -489,10 +559,11 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
             aideSlug={currentAide.slug}
             regionLabel={regionLabel}
             secteurLabel={secteurLabel}
+            lienOfficiel={lienOfficiel ?? undefined}
           />
         )}
 
-        {currentAide.lien_officiel && disponible && (
+        {lienOfficiel && disponible && (
           <div className="mt-8 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-blue-50/60 p-5 rounded-2xl">
             <div>
               <p className="font-semibold text-slate-900 text-sm">
@@ -504,7 +575,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
               </p>
             </div>
             <a
-              href={currentAide.lien_officiel}
+              href={lienOfficiel}
               target="_blank"
               rel="noopener noreferrer nofollow"
               className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition w-full sm:w-auto"
@@ -536,8 +607,8 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
               return (
                 <Link
                   key={item.id}
-                  href={`/aide/${item.slug}`}
-                  className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-2xs hover:shadow-sm transition flex flex-col justify-between"
+                  href={buildAideHref(item.slug)}
+                  className="ra-card group flex flex-col justify-between rounded-2xl p-5 transition hover:-translate-y-0.5 hover:border-blue-300"
                 >
                   <div>
                     <span className="text-[11px] font-semibold text-blue-600">
@@ -562,7 +633,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
       )}
 
       {relatedDepts.length > 0 && (
-        <section className="mt-8 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6">
+        <section className="ra-card mt-8 rounded-2xl p-5 sm:p-6">
           <h2 className="text-sm font-bold text-slate-900 mb-3">
             Consulter les aides par département ({regionLabel})
           </h2>
@@ -592,26 +663,8 @@ export default async function AideDetailPage({ params }: { params: PageParams })
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
-      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <span className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm group-hover:scale-105 transition">
-              RA
-            </span>
-            <span className="font-bold tracking-tight text-slate-900 text-base">
-              Radar Aides
-            </span>
-          </Link>
-
-          <Link
-            href="/"
-            className="text-xs font-semibold text-blue-600 hover:underline"
-          >
-            ← Tous les dispositifs
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#f6f1e7] text-slate-900">
+      <SiteHeader widthClassName="max-w-5xl" action={{ href: '/', label: '← Tous les dispositifs' }} />
 
       <Suspense fallback={<FicheSkeleton />}>
         <AideDetailContent currentAide={currentAide} />

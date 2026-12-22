@@ -506,6 +506,18 @@ export function normalizeRegion(rawRegion?: string | null): string {
     r.keywords.some((kw) => cleaned.includes(kw))
   );
 
+  // Zones composites ou hydrographiques (« Rhône-Méditerranée et Corse »,
+  // « Outre-Mer et Corse », bassins, massifs) : ce ne sont pas des aides
+  // d'une seule région officielle. Les classer en Multi-régions évite
+  // d'émettre au sitemap une page région (ex. /region/corse) sans aide
+  // réellement corse derrière.
+  if (
+    /\b(bassin|massif|rhone-mediterranee|loire-bretagne|adour-garonne|artois-picardie)\b/.test(cleaned) ||
+    (cleaned.includes('outre-mer') && matched.length > 0)
+  ) {
+    return 'Multi-régions';
+  }
+
   if (matched.length === 1) {
     return matched[0].label;
   }
@@ -596,4 +608,147 @@ export function resolveRegionAlias(slug: string): string | null {
 
 export function resolveSectorAlias(slug: string): string | null {
   return SECTOR_SLUG_ALIASES[toCategorySlug(decodeURIComponent(slug))] ?? null;
+}
+
+
+/**
+ * Catégories canoniques fermées. Une page /region/<slug> ou
+ * /secteur/<slug> ne doit exister que pour ces libellés : tout slug
+ * composite issu des champs libres de la source reste un vrai 404 et
+ * n'est jamais émis au sitemap. La résolution canonique ne dépend pas
+ * des données : /region/corse répond (page territoire, éventuellement
+ * sans aide) même si aucune aide corse n'est encore répertoriée.
+ */
+export const CANONICAL_SECTORS: string[] = [
+  ...SECTOR_RULES.map((rule) => rule.label),
+  'Autres dispositifs',
+];
+
+export const CANONICAL_REGIONS: string[] = [
+  ...OFFICIAL_REGIONS.map((region) => region.label),
+  'France entière',
+  'Multi-régions',
+  'Outre-mer',
+];
+
+export function resolveCanonicalRegion(slug: string): string | null {
+  return resolveCategoryFromSlug(CANONICAL_REGIONS, slug);
+}
+
+export function resolveCanonicalSector(slug: string): string | null {
+  return resolveCategoryFromSlug(CANONICAL_SECTORS, slug);
+}
+
+/**
+ * Garde-fous anti-404 (correction Search Console du 2026-12-21).
+ *
+ * Causes traitées :
+ * - le sitemap émettait des URL sans page valide derrière (fiche
+ *   méthanisation, /region/corse) parce que sitemap et pages ne
+ *   partageaient pas la même définition d'URL routable ;
+ * - des liens internes parasites à la racine (https://www.radaraides.fr/&
+ *   et https://www.radaraides.fr/$) découverts par Google depuis des
+ *   fiches : aucun lien ne doit être généré avec un slug vide ou un
+ *   caractère parasite.
+ *
+ * Les anciennes URL /secteur/<slug composite> et /region/<slug non
+ * standard> déjà connues de Google restent volontairement en vrai 404 :
+ * aucune redirection massive.
+ */
+
+const AIDE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function isValidAideSlug(slug?: string | null): slug is string {
+  return typeof slug === 'string' && AIDE_SLUG_PATTERN.test(slug);
+}
+
+export interface SitemapAideRow {
+  slug?: string | null;
+  region?: string | null;
+  secteur?: string | null;
+  statut?: string | null;
+  created_at?: string | null;
+}
+
+function estDisponible(row: SitemapAideRow): boolean {
+  return row.statut !== 'introuvable' && row.statut !== 'cloturee';
+}
+
+export interface SitemapPaths {
+  aidePaths: Array<{ path: string; lastModified?: Date }>;
+  regionPaths: string[];
+  secteurPaths: string[];
+}
+
+/**
+ * Chemins du sitemap dérivés des mêmes règles que les pages :
+ * - fiches disponibles uniquement, slug valide, dédoublonnées ;
+ * - régions/secteurs canoniques uniquement (jamais de slug composite
+ *   issu des champs libres), et seulement si au moins une aide
+ *   disponible alimente réellement la page.
+ */
+export function buildSitemapPaths(rows: SitemapAideRow[]): SitemapPaths {
+  const disponibles = rows.filter(
+    (row) => estDisponible(row) && isValidAideSlug(row.slug),
+  );
+
+  const aideBySlug = new Map<string, { path: string; lastModified?: Date }>();
+  for (const row of disponibles) {
+    if (!isValidAideSlug(row.slug) || aideBySlug.has(row.slug)) continue;
+    aideBySlug.set(row.slug, {
+      path: `/aide/${row.slug}`,
+      ...(row.created_at ? { lastModified: new Date(row.created_at) } : {}),
+    });
+  }
+
+  const regions = new Set<string>();
+  const secteurs = new Set<string>();
+  for (const row of disponibles) {
+    const region = normalizeRegion(row.region);
+    if (CANONICAL_REGIONS.includes(region)) regions.add(region);
+    const secteur = normalizeSector(row.secteur);
+    if (CANONICAL_SECTORS.includes(secteur)) secteurs.add(secteur);
+  }
+
+  return {
+    aidePaths: Array.from(aideBySlug.values()),
+    regionPaths: Array.from(regions)
+      .sort()
+      .map((region) => `/region/${toCategorySlug(region)}`),
+    secteurPaths: Array.from(secteurs)
+      .sort()
+      .map((secteur) => `/secteur/${toCategorySlug(secteur)}`),
+  };
+}
+
+/** Lien interne vers une fiche : jamais de slug vide ou parasite. */
+export function buildAideHref(slug?: string | null): string {
+  return isValidAideSlug(slug) ? `/aide/${slug}` : '/';
+}
+
+const INTERNAL_PATH_PATTERN =
+  /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*)(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*(?:\?[a-z0-9\-._~!$'()*+,;=:@%/?]*)?(?:#[a-z0-9\-._~!$'()*+,;=:@%/?]*)?$/i;
+
+/**
+ * Assainit un href issu des données (markdown des fiches, lien officiel).
+ * Renvoie null pour tout ce qui ne doit pas devenir un lien : slug vide,
+ * caractère parasite seul à la racine (/&, /$), schéma dangereux
+ * (javascript:, data:), URL protocol-relative, espaces.
+ */
+export function sanitizeHref(href?: string | null): string | null {
+  if (!href || typeof href !== 'string') return null;
+  const trimmed = href.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+
+  if (/^https?:\/\/[^\s]+$/i.test(trimmed)) return trimmed;
+  if (/^(mailto|tel):[^\s]+$/i.test(trimmed)) return trimmed;
+  if (trimmed === '/') return '/';
+  if (INTERNAL_PATH_PATTERN.test(trimmed)) return trimmed;
+  return null;
+}
+
+/** Lien officiel externe : http(s) uniquement. */
+export function sanitizeExternalHref(href?: string | null): string | null {
+  const clean = sanitizeHref(href);
+  return clean && /^https?:\/\//i.test(clean) ? clean : null;
 }
