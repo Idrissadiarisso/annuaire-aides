@@ -125,7 +125,7 @@ export async function generateStaticParams() {
 
 async function getAideBySlug(slug: string): Promise<Aide | null> {
   'use cache';
-  cacheLife({ revalidate: 300 });
+  cacheLife('days'); // 1 régénération/jour : à 5 min, les 854 fiches crawlées brûlaient le quota ISR gratuit Vercel (75 % le 23/12).
 
   if (!isValidAideSlug(slug)) return null;
 
@@ -156,7 +156,7 @@ type SimilarCandidate = Pick<
 // même requête limit(120) au build.
 async function getSimilarCandidates(): Promise<SimilarCandidate[]> {
   'use cache';
-  cacheLife({ revalidate: 300 });
+  cacheLife('days'); // 1 régénération/jour : à 5 min, les 854 fiches crawlées brûlaient le quota ISR gratuit Vercel (75 % le 23/12).
 
   const { data } = await supabase
     .from('aides')
