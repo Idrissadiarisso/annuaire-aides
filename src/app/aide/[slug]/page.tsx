@@ -15,6 +15,8 @@ import {
   toCategorySlug,
 } from '@/lib/taxonomy';
 import { DEPARTEMENTS } from '@/lib/departements';
+import { getCatalogueAides } from '@/lib/catalogue';
+import { titreDifferencie, titresDifferencies } from '@/lib/titres';
 import DossierOfferModal from '@/components/DossierOfferModal';
 import SiteHeader from '@/components/SiteHeader';
 
@@ -175,6 +177,25 @@ async function getSimilarCandidates(): Promise<SimilarCandidate[]> {
   return (data as SimilarCandidate[] | null) || [];
 }
 
+// Titre différencié (title SEO + H1) : règle déterministe dans
+// src/lib/titres.ts. Le départage des collisions exactes exige de voir
+// tout le catalogue (déjà chargé et mis en cache, aucune requête en
+// plus) ; la map est mémoïsée par référence du catalogue pour ne pas
+// la recalculer à chaque fiche pré-générée. Si le catalogue est vide
+// (erreur Supabase), repli sur la règle par fiche seule.
+const titresParCatalogue = new WeakMap<Aide[], Map<number, string>>();
+
+async function getTitreAffiche(aide: Aide): Promise<string> {
+  const catalogue = await getCatalogueAides();
+  if (catalogue.length === 0) return titreDifferencie(aide);
+  let titres = titresParCatalogue.get(catalogue);
+  if (!titres) {
+    titres = titresDifferencies(catalogue);
+    titresParCatalogue.set(catalogue, titres);
+  }
+  return titres.get(aide.id) ?? titreDifferencie(aide);
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -186,27 +207,20 @@ export async function generateMetadata({
   if (!aide) return { title: 'Aide introuvable' };
 
   const regionLabel = normalizeRegion(aide.region);
-  // Suffixe ajouté seulement si le title final reste raisonnable.
-  // Seuil : 90 caractères maximum, template « | Radar Aides » (14 car.)
-  // inclus. Le suffixe fait 39 caractères : il n'est donc ajouté que si
-  // titre_seo fait 37 caractères ou moins. Au-delà, le titre longue
-  // traîne suffit et le suffixe ne ferait que diluer/truncater le title.
-  const TITLE_SUFFIX = ' : Montant, Conditions & Dossier (2026)';
-  const baseTitle = cleanText(aide.titre_seo);
-  // Pas de suffixe « Montant, Conditions & Dossier » sur une fiche
-  // morte : elle ne doit pas se présenter comme un dossier ouvert
-  // pendant sa sortie d'index.
-  const seoTitle =
-    estAideDisponible(aide) &&
-    baseTitle.length + TITLE_SUFFIX.length + ' | Radar Aides'.length <= 90
-      ? `${baseTitle}${TITLE_SUFFIX}`
-      : baseTitle;
+  // Titre différencié (queue générique retirée, région/organisme/montant
+  // réel ajouté quand il tient) : voir src/lib/titres.ts. L'ancien
+  // suffixe générique n'était en pratique jamais
+  // ajouté (titres de 62 caractères minimum) et ne ferait que rediluer
+  // ces titres ; sa suppression vaut aussi pour les fiches mortes, qui
+  // ne doivent pas se présenter comme un dossier ouvert pendant leur
+  // sortie d'index (nettoyage PR n°11, noindex ci-dessous conservé).
+  const seoTitle = await getTitreAffiche(aide);
 
   return {
     title: seoTitle,
     description:
       cleanText(aide.meta_description) ||
-      `Tout savoir sur le dispositif ${cleanText(aide.titre_seo)} (${regionLabel}) : montant de la subvention, critères d'éligibilité et préparation du dossier en 2026.`,
+      `Tout savoir sur le dispositif ${seoTitle} (${regionLabel}) : montant de la subvention, critères d'éligibilité et préparation du dossier en 2026.`,
     alternates: {
       canonical: `/aide/${slug}`,
     },
@@ -247,7 +261,9 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const secteurLabel = normalizeSector(currentAide.secteur);
   const regionSlug = toCategorySlug(regionLabel);
   const secteurSlug = toCategorySlug(secteurLabel);
-  const titreClean = cleanText(currentAide.titre_seo);
+  // Même titre différencié que le title SEO : H1, fil d'Ariane et
+  // données structurées restent cohérents avec le titre affiché en SERP.
+  const titreClean = await getTitreAffiche(currentAide);
   const montantText =
     cleanText(currentAide.montant_resume) ||
     'Selon projet et barème en vigueur';
