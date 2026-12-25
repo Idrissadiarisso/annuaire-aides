@@ -138,7 +138,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
     }
     allMatchingAides = (data as Aide[] | null) || [];
   } else {
-    // Catalogue partagé en cache hebdomadaire : avant, chaque visite de
+    // Catalogue partagé en cache quotidien : avant, chaque visite de
     // l'accueil rechargeait les ~860 fiches depuis Supabase (egress).
     allMatchingAides = await getCatalogueAides();
   }

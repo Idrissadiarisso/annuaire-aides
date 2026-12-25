@@ -66,6 +66,15 @@ test('synthèse métier : échéances 30/90 triées, périmètres et exclusions 
   // 10/01 activité + 15/01 générique sous 30 j ; + 20/02 sous 90 j.
   assert.equal(synthese.echeances30Jours, 2);
   assert.equal(synthese.echeances90Jours, 3);
+  // Périmètres séparés : activité 1/2, génériques 1/1, sommes exactes.
+  assert.equal(synthese.echeancesActivite30Jours, 1);
+  assert.equal(synthese.echeancesActivite90Jours, 2);
+  assert.equal(synthese.echeancesGeneriques30Jours, 1);
+  assert.equal(synthese.echeancesGeneriques90Jours, 1);
+  assert.equal(
+    synthese.echeancesActivite90Jours + synthese.echeancesGeneriques90Jours,
+    synthese.echeances90Jours,
+  );
   assert.deepEqual(
     synthese.prochainesEcheances.map((e) => e.aide.date_limite),
     ['2027-01-10', '2027-01-15', '2027-02-20'],
@@ -135,6 +144,13 @@ test('garde-fous pages artisans : hebdomadaire honnête, liens, aucun select lis
   assert.match(metier, /Montant non résumé dans la fiche/);
   assert.match(metier, /aucune éligibilité n’est garantie/);
   assert.match(metier, /autresMetiers/);
+  // Périmètres séparés et libellés honnêtes, aucun mélange.
+  assert.match(metier, /Échéances liées à l’activité/);
+  assert.match(metier, /Échéances des aides entreprise génériques/);
+  assert.match(metier, /ce ne sont pas des/);
+  assert.doesNotMatch(metier, /Échéances proches du métier/);
+  // Aucun prix ni bouton commande dossier sur les pages métier.
+  assert.doesNotMatch(metier, /DossierOfferModal|Commander|39 €|Préparer un dossier/);
   // Synthèses gelées au rythme du catalogue, date de génération affichée.
   assert.match(serveur, /getCatalogueAides/);
   assert.equal((serveur.match(/cacheLife\('weeks'\)/g) ?? []).length, 2);
