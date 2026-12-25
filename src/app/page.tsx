@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
+import { Aide, estAideDisponible } from '@/lib/supabase';
 import { getCatalogueAides } from '@/lib/catalogue';
+import { searchAides } from '@/lib/recherche-server';
 import {
   exclureFichesMortes,
   normalizeRegion,
@@ -131,13 +132,11 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   let allMatchingAides: Aide[] | null = null;
 
   if (q) {
-    const { data, error } = await supabase.rpc('search_aides', {
-      query_text: q,
-    });
-    if (error) {
-      console.error('Erreur recherche aides:', error);
-    }
-    allMatchingAides = (data as Aide[] | null) || [];
+    // Recherche allégée : RPC search_aides_light (colonnes listes
+    // uniquement) si la migration est appliquée, sinon repli en
+    // mémoire sur le catalogue en cache. L'ancienne RPC renvoyait
+    // les fiches complètes, contenu_markdown inclus (egress).
+    allMatchingAides = await searchAides(q);
   } else {
     // Catalogue partagé en cache quotidien : avant, chaque visite de
     // l'accueil rechargeait les ~860 fiches depuis Supabase (egress).
@@ -145,9 +144,8 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   }
 
   // Fiches clôturées ou introuvables sur la source : exclues des listes
-  // et du compteur. La RPC search_aides ne filtre pas sur le statut
-  // mais renvoie SETOF aides, donc la colonne statut est présente
-  // (vérifié en base le 2026-12-25). Filet supplémentaire : les slugs
+  // et du compteur. La recherche légère ne filtre pas sur le statut
+  // mais renvoie la colonne statut. Filet supplémentaire : les slugs
   // morts du catalogue en cache sont exclus même si la RPC cesse un
   // jour de renvoyer le statut.
   allMatchingAides = q
