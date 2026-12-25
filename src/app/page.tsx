@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
 import { getCatalogueAides } from '@/lib/catalogue';
 import {
+  exclureFichesMortes,
   normalizeRegion,
   normalizeSector,
   toCategorySlug,
@@ -144,10 +145,14 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   }
 
   // Fiches clôturées ou introuvables sur la source : exclues des listes
-  // et du compteur. Filtre côté code car la RPC search_aides ne filtre
-  // pas sur le statut ; si elle ne renvoie pas la colonne, statut est
-  // undefined et la fiche reste visible (comportement actuel).
-  allMatchingAides = allMatchingAides.filter(estAideDisponible);
+  // et du compteur. La RPC search_aides ne filtre pas sur le statut
+  // mais renvoie SETOF aides, donc la colonne statut est présente
+  // (vérifié en base le 2026-12-25). Filet supplémentaire : les slugs
+  // morts du catalogue en cache sont exclus même si la RPC cesse un
+  // jour de renvoyer le statut.
+  allMatchingAides = q
+    ? exclureFichesMortes(allMatchingAides, await getCatalogueAides())
+    : allMatchingAides.filter(estAideDisponible);
 
   const filteredAides = allMatchingAides.filter((aide) => {
     if (region && normalizeRegion(aide.region) !== region) return false;

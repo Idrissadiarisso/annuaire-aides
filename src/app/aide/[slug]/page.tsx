@@ -109,11 +109,20 @@ function renderHighlightedMontant(text: string) {
 export async function generateStaticParams() {
   const { data: aides } = await supabase
     .from('aides')
-    .select('slug')
+    .select('slug, statut')
     .limit(2000);
 
+  // Fiches mortes hors pré-génération : pas de régénération ISR
+  // hebdomadaire pour des pages noindex. Elles restent accessibles
+  // par lien direct, générées à la demande (dynamicParams par
+  // défaut, même pattern que les départements).
   const slugs = Array.from(
-    new Set((aides || []).map((aide) => aide.slug).filter(isValidAideSlug))
+    new Set(
+      (aides || [])
+        .filter((aide) => estAideDisponible(aide))
+        .map((aide) => aide.slug)
+        .filter(isValidAideSlug)
+    )
   );
 
   if (slugs.length === 0) {
@@ -184,7 +193,11 @@ export async function generateMetadata({
   // traîne suffit et le suffixe ne ferait que diluer/truncater le title.
   const TITLE_SUFFIX = ' : Montant, Conditions & Dossier (2026)';
   const baseTitle = cleanText(aide.titre_seo);
+  // Pas de suffixe « Montant, Conditions & Dossier » sur une fiche
+  // morte : elle ne doit pas se présenter comme un dossier ouvert
+  // pendant sa sortie d'index.
   const seoTitle =
+    estAideDisponible(aide) &&
     baseTitle.length + TITLE_SUFFIX.length + ' | Radar Aides'.length <= 90
       ? `${baseTitle}${TITLE_SUFFIX}`
       : baseTitle;
@@ -315,21 +328,28 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         },
       ],
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'GovernmentService',
-      name: titreClean,
-      description: cleanText(currentAide.meta_description),
-      url: `https://www.radaraides.fr/aide/${currentAide.slug}`,
-      areaServed: {
-        '@type': 'AdministrativeArea',
-        name: regionLabel,
-      },
-      provider: {
-        '@type': 'GovernmentOrganization',
-        name: financeursText,
-      },
-    },
+    // GovernmentService seulement si l'aide est disponible : une
+    // fiche morte ne doit pas se déclarer service public actif
+    // dans les données structurées. Le fil d'Ariane reste.
+    ...(disponible
+      ? [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'GovernmentService',
+            name: titreClean,
+            description: cleanText(currentAide.meta_description),
+            url: `https://www.radaraides.fr/aide/${currentAide.slug}`,
+            areaServed: {
+              '@type': 'AdministrativeArea',
+              name: regionLabel,
+            },
+            provider: {
+              '@type': 'GovernmentOrganization',
+              name: financeursText,
+            },
+          },
+        ]
+      : []),
   ];
 
   return (

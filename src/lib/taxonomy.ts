@@ -752,3 +752,61 @@ export function sanitizeExternalHref(href?: string | null): string | null {
   const clean = sanitizeHref(href);
   return clean && /^https?:\/\//i.test(clean) ? clean : null;
 }
+
+/**
+ * Nettoyage fiches mortes (2026-12-25). État vérifié en base
+ * (nadbtgexgbezeetkwluz, lecture seule) : 864 fiches, 831 ouvertes,
+ * 28 à venir, 5 introuvables, 0 clôturée, aucun statut null, slugs
+ * tous valides et uniques. Les mortes restent accessibles par lien
+ * direct (bandeau + noindex) mais ne doivent apparaître nulle part
+ * ailleurs : listes, compteur, sitemap, recherche, aides similaires,
+ * artisans, échéances, dossier.
+ */
+
+export interface StatutSlugRow {
+  slug?: string | null;
+  statut?: string | null;
+}
+
+/**
+ * Exclut les fiches mortes d'une liste de résultats, y compris quand
+ * la source ne renvoie pas la colonne statut. La RPC search_aides
+ * renvoie SETOF aides, donc statut est présent (vérifié en base le
+ * 2026-12-25) et le premier filtre suffit aujourd'hui ; le catalogue
+ * sert de filet si la RPC change un jour : une fiche morte connue du
+ * catalogue est exclue même si son statut est absent du résultat.
+ * Catalogue vide (erreur de chargement) : aucun slug exclu par ce
+ * filet, le filtre sur statut continue de s'appliquer seul.
+ */
+export function exclureFichesMortes<T extends StatutSlugRow>(
+  resultats: T[],
+  catalogue: StatutSlugRow[],
+): T[] {
+  const slugsMorts = new Set(
+    catalogue
+      .filter((row) => !estDisponible(row) && isValidAideSlug(row.slug))
+      .map((row) => row.slug as string),
+  );
+  return resultats.filter(
+    (row) =>
+      estDisponible(row) &&
+      !(isValidAideSlug(row.slug) && slugsMorts.has(row.slug)),
+  );
+}
+
+/**
+ * Une page catégorie canonique sans aucune aide disponible derrière
+ * (ex. /region/corse et /region/outre-mer, 0 aide au 2026-12-25)
+ * reste accessible mais passe en noindex, follow : page vide
+ * indexable = signal de qualité faible, et elle est déjà hors
+ * sitemap. Dès qu'une aide disponible alimente la catégorie, elle
+ * redevient indexable automatiquement. Garde-fou : si le catalogue
+ * n'a pas pu être chargé (vide), on ne noindexe rien, une panne de
+ * lecture ne doit pas désindexer les pages utiles.
+ */
+export function categorieVideADeindexer(
+  nbAidesDisponibles: number,
+  tailleCatalogue: number,
+): boolean {
+  return tailleCatalogue > 0 && nbAidesDisponibles === 0;
+}

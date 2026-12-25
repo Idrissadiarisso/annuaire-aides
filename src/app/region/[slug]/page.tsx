@@ -6,6 +6,7 @@ import { Aide, estAideDisponible } from '@/lib/supabase';
 import { getCatalogueAides, MAX_CARTES_LISTE } from '@/lib/catalogue';
 import {
   CANONICAL_REGIONS,
+  categorieVideADeindexer,
   normalizeRegion,
   normalizeSector,
   resolveCanonicalRegion,
@@ -105,12 +106,23 @@ export async function generateMetadata({
     return { title: 'Territoire introuvable' };
   }
 
+  // Catégorie canonique sans aide disponible (Corse, Outre-mer au
+  // 2026-12-25) : page accessible mais noindex, déjà hors sitemap.
+  // Redevient indexable dès qu'une aide l'alimente.
+  const catalogue = await getCatalogueAides();
+  const nbDisponibles = catalogue.filter(
+    (aide) => estAideDisponible(aide) && normalizeRegion(aide.region) === region
+  ).length;
+
   return {
     title: `Aides et subventions en ${region}`,
     description: `Découvrez toutes les aides financières, subventions et dispositifs publics disponibles pour vos projets en ${region} sur Radar Aides.`,
     alternates: {
       canonical: `/region/${toCategorySlug(region)}`,
     },
+    ...(categorieVideADeindexer(nbDisponibles, catalogue.length)
+      ? { robots: { index: false, follow: true } }
+      : {}),
   };
 }
 
