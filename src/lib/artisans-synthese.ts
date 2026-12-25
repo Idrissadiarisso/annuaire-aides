@@ -44,6 +44,12 @@ export interface SyntheseMetier {
   echeances30Jours: number;
   /** Sélection complète, statut ouverte, date limite sous 90 jours. */
   echeances90Jours: number;
+  /** Échéances sous 30 / 90 jours, aides liées à l'activité uniquement. */
+  echeancesActivite30Jours: number;
+  echeancesActivite90Jours: number;
+  /** Échéances sous 30 / 90 jours, aides entreprise génériques uniquement. */
+  echeancesGeneriques30Jours: number;
+  echeancesGeneriques90Jours: number;
   /** Toutes les échéances sous 90 jours, triées par date croissante. */
   prochainesEcheances: EcheanceMetier[];
   /** Répartition des aides liées à l'activité, somme = activite. */
@@ -131,6 +137,18 @@ export function syntheseMetier(
     ).length,
     echeances30Jours: prochainesEcheances.filter((e) => e.joursRestants <= 30).length,
     echeances90Jours: prochainesEcheances.length,
+    echeancesActivite30Jours: prochainesEcheances.filter(
+      (e) => e.perimetre === 'activite' && e.joursRestants <= 30,
+    ).length,
+    echeancesActivite90Jours: prochainesEcheances.filter(
+      (e) => e.perimetre === 'activite',
+    ).length,
+    echeancesGeneriques30Jours: prochainesEcheances.filter(
+      (e) => e.perimetre === 'generique' && e.joursRestants <= 30,
+    ).length,
+    echeancesGeneriques90Jours: prochainesEcheances.filter(
+      (e) => e.perimetre === 'generique',
+    ).length,
     prochainesEcheances,
     parRegionActivite: compterPar(activityAll, (aide) =>
       normaliseurs.region(aide.region),
