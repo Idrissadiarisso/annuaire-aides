@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import EmailAlertsPanel from '@/components/EmailAlertsPanel';
-import { getQualifiedArtisanSelections } from '@/lib/artisans-server';
+import {
+  getQualifiedArtisanSelections,
+  getSyntheseArtisans,
+} from '@/lib/artisans-server';
 import SiteHeader from '@/components/SiteHeader';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,8 +20,21 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+function formatDateFr(value: string): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(value));
+}
+
 export default async function ArtisansPage() {
   const selections = await getQualifiedArtisanSelections();
+  const { dateGeneration, synthese } = await getSyntheseArtisans();
+  const dateMaj = formatDateFr(dateGeneration);
+  const syntheseParSlug = new Map(
+    synthese.parMetier.map((entree) => [entree.slug, entree.synthese]),
+  );
 
   return (
     <div className="min-h-screen bg-[#f6f1e7] text-slate-900">
@@ -44,18 +60,39 @@ export default async function ArtisansPage() {
             gratuit reste toujours accessible avant toute option payante, et Radar Aides ne garantit
             ni l’éligibilité ni l’obtention d’une aide.
           </p>
+          {selections.length > 0 && (
+            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+              Au {dateMaj}, {synthese.metiersQualifies} pages métier sont publiées, avec{' '}
+              {synthese.aidesDistinctesAffichees} aides distinctes affichées. Parmi les
+              sélections complètes de ces métiers, {synthese.echeances30JoursDistinctes}{' '}
+              aide{synthese.echeances30JoursDistinctes > 1 ? 's' : ''} ouverte
+              {synthese.echeances30JoursDistinctes > 1 ? 's' : ''} ferme
+              {synthese.echeances30JoursDistinctes > 1 ? 'nt' : ''} sous 30 jours et{' '}
+              {synthese.echeances90JoursDistinctes} sous 90 jours. Synthèse calculée depuis
+              le catalogue Radar Aides et régénérée chaque semaine ; une même aide peut
+              concerner plusieurs métiers, les totaux ci-dessus sont dédoublonnés.
+            </p>
+          )}
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
             Une échéance proche ? La page{' '}
             <Link href="/echeances" className="font-semibold text-blue-700 hover:underline">
               aides qui ferment bientôt
             </Link>{' '}
-            liste les dates limites à venir, mise à jour chaque jour.
+            liste les dates limites à venir, régénérée chaque semaine. Comment ces chiffres
+            sont produits :{' '}
+            <Link href="/methode" className="font-semibold text-blue-700 hover:underline">
+              notre méthode de vérification
+            </Link>
+            .
           </p>
         </section>
 
         {selections.length > 0 ? (
           <section className="grid gap-6 md:grid-cols-2">
-            {selections.map(({ metier, displayed, activityCount }) => (
+            {selections.map(({ metier, displayed, activityCount }) => {
+              const syntheseMetier = syntheseParSlug.get(metier.slug);
+              const prochaine = syntheseMetier?.prochainesEcheances[0];
+              return (
               <Link
                 key={metier.slug}
                 href={`/artisans/${metier.slug}`}
@@ -68,11 +105,31 @@ export default async function ArtisansPage() {
                   {metier.label}
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-600">{metier.description}</p>
+                {syntheseMetier && (
+                  <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                    {syntheseMetier.echeances90Jours > 0 ? (
+                      <>
+                        <strong className="text-slate-900">
+                          {syntheseMetier.echeances90Jours} échéance
+                          {syntheseMetier.echeances90Jours > 1 ? 's' : ''} sous 90 jours
+                        </strong>{' '}
+                        dans la sélection complète
+                        {prochaine?.aide.date_limite
+                          ? `, la plus proche le ${formatDateFr(prochaine.aide.date_limite)}`
+                          : ''}
+                        .
+                      </>
+                    ) : (
+                      <>Aucune échéance sous 90 jours dans la sélection complète au {dateMaj}.</>
+                    )}
+                  </p>
+                )}
                 <span className="mt-5 inline-flex text-sm font-bold text-blue-700">
                   Voir les aides {metier.shortLabel} →
                 </span>
               </Link>
-            ))}
+              );
+            })}
           </section>
         ) : (
           <section className="ra-card rounded-2xl p-8 text-center">

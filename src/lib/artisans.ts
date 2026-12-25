@@ -46,6 +46,11 @@ export interface MetierSelection {
   metier: MetierDefinition;
   activity: ScoredAide[];
   generic: ScoredAide[];
+  // Sélections complètes avant plafond d'affichage : les synthèses
+  // (échéances, répartitions) se calculent dessus, jamais sur les
+  // seules cartes affichées, sinon les compteurs seraient faux.
+  activityAll: ScoredAide[];
+  genericAll: ScoredAide[];
   displayed: ScoredAide[];
   activityCount: number;
   specificCount: number;
@@ -491,6 +496,8 @@ export function selectAidesForMetier(aides: Aide[], metier: MetierDefinition): M
     metier,
     activity: activityDisplayed,
     generic: genericDisplayed,
+    activityAll: activity,
+    genericAll: generic,
     displayed,
     activityCount: activity.length,
     specificCount,

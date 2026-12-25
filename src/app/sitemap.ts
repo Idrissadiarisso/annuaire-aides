@@ -79,8 +79,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/a-propos`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${baseUrl}/methode`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${baseUrl}/contact`, changeFrequency: 'monthly', priority: 0.5 },
-    // Page échéances : actif citable, régénérée chaque jour.
-    { url: `${baseUrl}/echeances`, changeFrequency: 'daily', priority: 0.9 },
+    // Page échéances : actif citable, régénérée chaque semaine comme le catalogue.
+    { url: `${baseUrl}/echeances`, changeFrequency: 'weekly', priority: 0.9 },
     ...artisanUrls,
     ...regionUrls,
     ...secteurUrls,
