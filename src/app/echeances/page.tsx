@@ -4,7 +4,7 @@ import { cacheLife } from 'next/cache';
 import SiteHeader from '@/components/SiteHeader';
 import { getCatalogueAides } from '@/lib/catalogue';
 import { syntheseEcheances } from '@/lib/echeances';
-import { normalizeRegion, normalizeSector } from '@/lib/taxonomy';
+import { normalizeRegion, normalizeSector, toCategorySlug } from '@/lib/taxonomy';
 import type { Aide } from '@/lib/supabase';
 
 export const metadata: Metadata = {
@@ -173,7 +173,12 @@ export default async function EcheancesPage() {
                 <ul className="space-y-1 text-sm text-slate-700">
                   {synthese.parSecteur.map(({ secteur, count }) => (
                     <li key={secteur} className="flex justify-between gap-4">
-                      <span>{secteur}</span>
+                      <Link
+                        href={`/secteur/${toCategorySlug(secteur)}`}
+                        className="font-medium text-blue-700 hover:underline"
+                      >
+                        {secteur}
+                      </Link>
                       <strong>{count}</strong>
                     </li>
                   ))}
@@ -186,7 +191,12 @@ export default async function EcheancesPage() {
                 <ul className="space-y-1 text-sm text-slate-700">
                   {synthese.parRegion.map(({ region, count }) => (
                     <li key={region} className="flex justify-between gap-4">
-                      <span>{region}</span>
+                      <Link
+                        href={`/region/${toCategorySlug(region)}`}
+                        className="font-medium text-blue-700 hover:underline"
+                      >
+                        {region}
+                      </Link>
                       <strong>{count}</strong>
                     </li>
                   ))}

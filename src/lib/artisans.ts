@@ -509,3 +509,114 @@ export function selectQualifiedMetiers(aides: Aide[]): MetierSelection[] {
 export function selectAllMetiers(aides: Aide[]): MetierSelection[] {
   return METIERS.map((metier) => selectAidesForMetier(aides, metier));
 }
+
+/**
+ * Maillage interne pertinent, logique pure.
+ *
+ * Règle : aucun lien décoratif. Un lien vers une page métier
+ * n'apparaît que si la sélection ci-dessus (signaux explicites
+ * titre/description/secteur, exclusions comprises) classe l'aide dans
+ * l'activité du métier — jamais sur une aide générique entreprise, et
+ * jamais vers un métier dont la page n'est pas qualifiée (404 sinon :
+ * les appelants passent uniquement les métiers qualifiés).
+ */
+
+export interface MetierPertinent {
+  metier: MetierDefinition;
+  score: number;
+  /** Signal métier explicite (terme fort) plutôt que simple terme adjacent. */
+  specific: boolean;
+}
+
+/**
+ * Métiers qualifiés dont l'activité concerne réellement cette aide.
+ * Réutilise selectAidesForMetier sur la seule aide, contenu retiré pour
+ * rester cohérent avec la sélection des pages métier (colonnes listes
+ * du catalogue, sans contenu_markdown) : même verdict des deux côtés.
+ */
+export function metiersPertinentsPourAide(
+  aide: Aide,
+  metiersQualifies: MetierDefinition[],
+  max = 3,
+): MetierPertinent[] {
+  const sansContenu: Aide = { ...aide, contenu_markdown: '' };
+  const pertinents: MetierPertinent[] = [];
+  for (const metier of metiersQualifies) {
+    const selection = selectAidesForMetier([sansContenu], metier);
+    const item = selection.activity[0];
+    if (item) {
+      pertinents.push({ metier, score: item.score, specific: item.specific });
+    }
+  }
+  return pertinents
+    .sort(
+      (a, b) =>
+        b.score - a.score || a.metier.label.localeCompare(b.metier.label, 'fr'),
+    )
+    .slice(0, max);
+}
+
+/**
+ * Seuil d'aides liées à l'activité d'un métier dans une liste
+ * (région/secteur) pour lier la page métier depuis cette liste :
+ * en dessous, le lien serait hors sujet pour la plupart des lecteurs.
+ */
+export const SEUIL_METIER_LISTE = 3;
+
+export interface SyntheseMaillageListe {
+  /** Aides ouvertes de la liste fermant sous 90 jours (horizon /echeances). */
+  echeancesProches: number;
+  /** Métiers qualifiés représentés dans la liste, au seuil et au-delà. */
+  metiers: { metier: MetierDefinition; count: number }[];
+}
+
+// Même règle que echeanceProche (echeances.ts), dupliquée ici pour
+// garder ce module pur et testable sans import runtime croisé.
+function fermeBientot(aide: Aide, maintenant: Date): boolean {
+  if (aide.statut !== 'ouverte' || !aide.date_limite) return false;
+  const limite = new Date(aide.date_limite);
+  if (Number.isNaN(limite.getTime())) return false;
+  const debutJour = (d: Date) =>
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const jours = Math.round(
+    (debutJour(limite) - debutJour(maintenant)) / (24 * 60 * 60 * 1000),
+  );
+  return jours >= 0 && jours <= 90;
+}
+
+export function syntheseMaillageListe(
+  aides: Aide[],
+  metiersQualifies: MetierDefinition[],
+  maintenant: Date,
+): SyntheseMaillageListe {
+  const echeancesProches = aides.filter((aide) =>
+    fermeBientot(aide, maintenant),
+  ).length;
+
+  const counts = new Map<string, { metier: MetierDefinition; count: number }>();
+  if (metiersQualifies.length > 0) {
+    for (const aide of aides) {
+      for (const { metier } of metiersPertinentsPourAide(
+        aide,
+        metiersQualifies,
+        metiersQualifies.length,
+      )) {
+        const entry = counts.get(metier.slug) ?? { metier, count: 0 };
+        entry.count += 1;
+        counts.set(metier.slug, entry);
+      }
+    }
+  }
+
+  return {
+    echeancesProches,
+    metiers: [...counts.values()]
+      .filter((entry) => entry.count >= SEUIL_METIER_LISTE)
+      .sort(
+        (a, b) =>
+          b.count - a.count ||
+          a.metier.label.localeCompare(b.metier.label, 'fr'),
+      )
+      .slice(0, 3),
+  };
+}

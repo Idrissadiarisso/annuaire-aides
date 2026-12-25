@@ -99,6 +99,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <nav aria-label="Explorer" className="space-y-2.5">
               <p className="ra-kicker text-amber-200">Explorer</p>
               <Link href="/" className="block hover:text-white hover:underline">Toutes les aides</Link>
+              <Link href="/echeances" className="block hover:text-white hover:underline">Aides qui ferment bientôt</Link>
               <Link href="/artisans" className="block hover:text-white hover:underline">Aides par métier</Link>
               {qualifiedMetiers.map(({ metier }) => (
                 <Link key={metier.slug} href={`/artisans/${metier.slug}`} className="block hover:text-white hover:underline">

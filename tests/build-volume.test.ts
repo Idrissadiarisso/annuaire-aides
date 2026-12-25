@@ -47,8 +47,11 @@ test('build : les cartes des pages listes sont plafonnées', () => {
   }
 });
 
-test('build : les candidates similaires sont partagées entre fiches', () => {
+test('build : les similaires des fiches passent par le catalogue partagé', () => {
   const fiche = source('src/app/aide/[slug]/page.tsx');
-  assert.match(fiche, /async function getSimilarCandidates\(\)/);
-  assert.match(fiche, /const candidates = await getSimilarCandidates\(\)/);
+  // Catalogue déjà chargé par le layout : aucune requête pool séparée,
+  // et similaires restreints au même secteur (pas de repli hors sujet).
+  assert.match(fiche, /const catalogue = await getCatalogueAides\(\)/);
+  assert.doesNotMatch(fiche, /getSimilarCandidates/);
+  assert.doesNotMatch(fiche, /\.\.\.allCandidates/);
 });

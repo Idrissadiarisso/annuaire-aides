@@ -14,6 +14,9 @@ import {
   toCategorySlug,
 } from '@/lib/taxonomy';
 import SiteHeader from '@/components/SiteHeader';
+import MaillageListe from '@/components/MaillageListe';
+import { getQualifiedArtisanSelections } from '@/lib/artisans-server';
+import { syntheseMaillageListe } from '@/lib/artisans';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -140,7 +143,14 @@ async function SecteurContent({
 }) {
   const aides = await getAidesBySecteur(secteur);
   const editorial = getSectorEditorial(secteur);
+  const selectionsQualifiees = await getQualifiedArtisanSelections();
+  const maillage = syntheseMaillageListe(
+    aides,
+    selectionsQualifiees.map((selection) => selection.metier),
+    new Date()
+  );
 
+  // Données structurées honnêtes : fil d'Ariane uniquement, aucun avis/note.
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -159,18 +169,6 @@ async function SecteurContent({
           item: `https://www.radaraides.fr/secteur/${slug}`,
         },
       ],
-    },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: editorial.faq.map((item) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.answer,
-        },
-      })),
     },
   ];
 
@@ -204,6 +202,8 @@ async function SecteurContent({
           dans le secteur {secteur}.
         </p>
       </div>
+
+      <MaillageListe synthese={maillage} contexte="dans ce secteur" />
 
       {aides.length === 0 ? (
         <div className="ra-card rounded-2xl p-10 text-center">

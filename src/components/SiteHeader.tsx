@@ -63,6 +63,12 @@ export default function SiteHeader({
             Artisans
           </Link>
           <Link
+            href="/echeances"
+            className="hidden rounded-full px-3 py-2 text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex"
+          >
+            Échéances
+          </Link>
+          <Link
             href="/a-propos"
             className="hidden rounded-full px-3 py-2 text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 md:inline-flex"
           >

@@ -14,6 +14,9 @@ import {
 } from '@/lib/taxonomy';
 import { DEPARTEMENTS } from '@/lib/departements';
 import SiteHeader from '@/components/SiteHeader';
+import MaillageListe from '@/components/MaillageListe';
+import { getQualifiedArtisanSelections } from '@/lib/artisans-server';
+import { syntheseMaillageListe } from '@/lib/artisans';
 
 type PageParams = Promise<{ slug: string }>;
 
@@ -138,6 +141,12 @@ async function RegionContent({
   slug: string;
 }) {
   const aides = await getAidesByRegion(region);
+  const selectionsQualifiees = await getQualifiedArtisanSelections();
+  const maillage = syntheseMaillageListe(
+    aides,
+    selectionsQualifiees.map((selection) => selection.metier),
+    new Date()
+  );
   const regionDepts = DEPARTEMENTS.filter((d) => d.region === region);
   const availableSecteurs = Array.from(
     new Set(aides.map((a) => normalizeSector(a.secteur)).filter(Boolean))
@@ -192,6 +201,11 @@ async function RegionContent({
           pour le territoire {region}.
         </p>
       </div>
+
+      <MaillageListe
+        synthese={maillage}
+        contexte={`pour le territoire ${region}`}
+      />
 
       {aides.length === 0 ? (
         <div className="ra-card rounded-2xl p-10 text-center">

@@ -9,6 +9,7 @@ import {
   getQualifiedArtisanSelections,
 } from '@/lib/artisans-server';
 import SiteHeader from '@/components/SiteHeader';
+import { echeanceProche } from '@/lib/echeances';
 
 type PageParams = Promise<{ metier: string }>;
 
@@ -63,6 +64,10 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
   }
 
   const { metier, activity, generic, displayed, activityCount } = selection;
+  const maintenant = new Date();
+  const echeancesProches = displayed.filter(
+    (item) => echeanceProche(item.aide, maintenant) !== null
+  ).length;
   const dossierExample = activity[0]?.aide ?? displayed[0]?.aide;
 
   const jsonLd = {
@@ -117,8 +122,24 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
             {metier.intro}
           </p>
+          {echeancesProches > 0 && (
+            <p className="mt-4 max-w-3xl text-sm leading-relaxed text-slate-600">
+              {echeancesProches}{' '}
+              {echeancesProches > 1
+                ? 'aides de cette sélection ferment'
+                : 'aide de cette sélection ferme'}{' '}
+              sous 90 jours :{' '}
+              <Link href="/echeances" className="font-semibold text-blue-700 hover:underline">
+                voir les aides qui ferment bientôt, triées par date limite
+              </Link>
+              .
+            </p>
+          )}
           <p className="mt-4 text-xs leading-relaxed text-slate-500">
-            Site privé d’information, non officiel. Dépôt gratuit auprès de l’organisme.
+            Site privé d’information, non officiel. Dépôt gratuit auprès de l’organisme.{' '}
+            <Link href="/methode" className="font-medium text-blue-700 hover:underline">
+              Notre méthode de vérification
+            </Link>
           </p>
         </section>
 
