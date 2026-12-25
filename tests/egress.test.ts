@@ -28,6 +28,13 @@ test('egress : les colonnes listes excluent contenu_markdown', () => {
   }
 });
 
+test('egress : la RPC lourde search_aides (fiches complètes) n’est plus appelée', () => {
+  const offenders = walk('src')
+    .filter((path) => /\.(ts|tsx)$/.test(path))
+    .filter((path) => /\.rpc\('search_aides'/.test(source(path)));
+  assert.deepEqual(offenders, []);
+});
+
 test("egress : aucun select('*') hors fiche détail (une seule ligne)", () => {
   const offenders = walk('src')
     .filter((path) => /\.(ts|tsx)$/.test(path))
