@@ -193,18 +193,6 @@ async function DepartementContent({ dept }: { dept: DepartementInfo }) {
         },
       ],
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqItems.map((item) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.answer,
-        },
-      })),
-    },
   ];
 
   const nearbyDepts = DEPARTEMENTS.filter(

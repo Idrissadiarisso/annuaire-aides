@@ -15,6 +15,10 @@ import {
   toCategorySlug,
 } from '@/lib/taxonomy';
 import { DEPARTEMENTS } from '@/lib/departements';
+import { getCatalogueAides } from '@/lib/catalogue';
+import { getQualifiedArtisanSelections } from '@/lib/artisans-server';
+import { echeanceProche } from '@/lib/echeances';
+import { metiersPertinentsPourAide } from '@/lib/artisans';
 import DossierOfferModal from '@/components/DossierOfferModal';
 import SiteHeader from '@/components/SiteHeader';
 
@@ -146,26 +150,6 @@ async function getAideBySlug(slug: string): Promise<Aide | null> {
   return ((data as Aide[] | null) || [])[0] ?? null;
 }
 
-type SimilarCandidate = Pick<
-  Aide,
-  'id' | 'titre_seo' | 'slug' | 'region' | 'secteur' | 'montant_resume' | 'statut'
->;
-
-// Pool de candidates partagé par toutes les fiches, une seule requête
-// mise en cache. Avant : chaque fiche pré-générée (854) relançait la
-// même requête limit(120) au build.
-async function getSimilarCandidates(): Promise<SimilarCandidate[]> {
-  'use cache';
-  cacheLife('weeks'); // 1 régénération/semaine : à 5 min, les 854 fiches crawlées brûlaient le quota ISR gratuit Vercel (75 % le 23/12).
-
-  const { data } = await supabase
-    .from('aides')
-    .select('id, titre_seo, slug, region, secteur, montant_resume, statut')
-    .limit(120);
-
-  return (data as SimilarCandidate[] | null) || [];
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -249,28 +233,22 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
   const dateOuvertureLabel = formatDateFr(currentAide.date_ouverture);
   const dateVerificationLabel = formatDateFr(currentAide.date_verification);
 
-  const candidates = await getSimilarCandidates();
-
-  const allCandidates = candidates.filter(
+  // Catalogue partagé (déjà chargé par le layout, aucune requête en
+  // plus) plutôt qu'un pool séparé de 120 fiches : similaires = même
+  // secteur uniquement, même région d'abord. Aucun repli hors sujet :
+  // sans aide du même secteur, la section ne s'affiche pas.
+  const catalogue = await getCatalogueAides();
+  const allCandidates = catalogue.filter(
     (item) => item.id !== currentAide.id && estAideDisponible(item)
-  );
-  const sameRegionAndSector = allCandidates.filter(
-    (item) =>
-      normalizeRegion(item.region) === regionLabel &&
-      normalizeSector(item.secteur) === secteurLabel
   );
   const sameSector = allCandidates.filter(
     (item) => normalizeSector(item.secteur) === secteurLabel
   );
-  const sameRegion = allCandidates.filter(
-    (item) => normalizeRegion(item.region) === regionLabel
-  );
-
   const similaires = [
-    ...sameRegionAndSector,
+    ...sameSector.filter(
+      (item) => normalizeRegion(item.region) === regionLabel
+    ),
     ...sameSector,
-    ...sameRegion,
-    ...allCandidates,
   ]
     .filter(
       (item, index, self) =>
@@ -278,12 +256,23 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
     )
     .slice(0, 4);
 
+  // Maillage pertinent : /echeances seulement si la date limite
+  // approche réellement, page métier seulement si la sélection
+  // artisans classe cette aide dans l'activité d'un métier qualifié.
+  const joursAvantFermeture = echeanceProche(currentAide, new Date());
+  const selectionsQualifiees = await getQualifiedArtisanSelections();
+  const metiersPertinents = metiersPertinentsPourAide(
+    currentAide,
+    selectionsQualifiees.map((selection) => selection.metier)
+  );
+
   const relatedDepts = DEPARTEMENTS.filter((d) =>
     regionLabel === 'France entière'
       ? ['75', '69', '13', '33', '31', '59'].includes(d.code)
       : d.region === regionLabel
   ).slice(0, 6);
 
+  // Données structurées honnêtes : fil d'Ariane uniquement, aucun avis/note.
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -314,21 +303,6 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
           item: `https://www.radaraides.fr/aide/${currentAide.slug}`,
         },
       ],
-    },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'GovernmentService',
-      name: titreClean,
-      description: cleanText(currentAide.meta_description),
-      url: `https://www.radaraides.fr/aide/${currentAide.slug}`,
-      areaServed: {
-        '@type': 'AdministrativeArea',
-        name: regionLabel,
-      },
-      provider: {
-        '@type': 'GovernmentOrganization',
-        name: financeursText,
-      },
     },
   ];
 
@@ -489,7 +463,7 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
                   Conditions et dépôt sur le site officiel de l’organisme,
                   gratuitement.{' '}
                   <Link href="/methode" className="font-medium text-blue-700 hover:underline">
-                    Notre méthode
+                    Notre méthode de vérification
                   </Link>
                   {' · '}
                   <Link href="/contact" className="font-medium text-blue-700 hover:underline">
@@ -586,6 +560,44 @@ async function AideDetailContent({ currentAide }: { currentAide: Aide }) {
         )}
 
       </article>
+
+      {(joursAvantFermeture !== null || metiersPertinents.length > 0) && (
+        <section
+          aria-label="Aller plus loin"
+          className="ra-card mt-8 rounded-2xl p-5 text-sm leading-relaxed text-slate-700 sm:p-6"
+        >
+          <h2 className="mb-2 text-base font-bold text-slate-900">
+            Aller plus loin
+          </h2>
+          <ul className="space-y-1.5">
+            {joursAvantFermeture !== null && dateLimiteLabel && (
+              <li>
+                Date limite proche : <strong>{dateLimiteLabel}</strong>.
+                Retrouvez cette aide dans la{' '}
+                <Link
+                  href="/echeances"
+                  className="font-semibold text-blue-700 hover:underline"
+                >
+                  liste des aides qui ferment bientôt
+                </Link>
+                , triée par échéance.
+              </li>
+            )}
+            {metiersPertinents.map(({ metier }) => (
+              <li key={metier.slug}>
+                Cette aide concerne l’activité des {metier.shortLabel} :{' '}
+                <Link
+                  href={`/artisans/${metier.slug}`}
+                  className="font-semibold text-blue-700 hover:underline"
+                >
+                  voir les aides pour {metier.shortLabel}
+                </Link>
+                .
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {similaires && similaires.length > 0 && (
         <section className="mt-12">

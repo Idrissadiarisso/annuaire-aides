@@ -49,7 +49,7 @@ export default async function ArtisansPage() {
             <Link href="/echeances" className="font-semibold text-blue-700 hover:underline">
               aides qui ferment bientôt
             </Link>{' '}
-            liste les dates limites à venir, mise à jour chaque jour.
+            liste les dates limites à venir, régénérée chaque semaine.
           </p>
         </section>
 
