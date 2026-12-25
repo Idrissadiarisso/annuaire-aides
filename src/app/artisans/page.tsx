@@ -5,14 +5,15 @@ import {
   getQualifiedArtisanSelections,
   getSyntheseArtisans,
 } from '@/lib/artisans-server';
+import { anneeGuide } from '@/lib/guides-metier';
 import SiteHeader from '@/components/SiteHeader';
 
 export async function generateMetadata(): Promise<Metadata> {
   const selections = await getQualifiedArtisanSelections();
   return {
-    title: 'Aides pour artisans par métier',
+    title: 'Aides artisans par métier : guides montants et échéances',
     description:
-      'Pages d’entrée Radar Aides pour couvreurs, chauffagistes, artisans du bâtiment, créateurs et repreneurs : aides regroupées par métier et liens officiels gratuits.',
+      'Guides datés Radar Aides par métier (couvreurs, chauffagistes, artisans du bâtiment, créateurs et repreneurs) : montants publiés par la source, dates limites, synthèse et liens officiels gratuits. Site non officiel.',
     alternates: { canonical: '/artisans' },
     ...(selections.length === 0
       ? { robots: { index: false, follow: true } }
@@ -32,6 +33,7 @@ export default async function ArtisansPage() {
   const selections = await getQualifiedArtisanSelections();
   const { dateGeneration, synthese } = await getSyntheseArtisans();
   const dateMaj = formatDateFr(dateGeneration);
+  const annee = anneeGuide(new Date(dateGeneration));
   const syntheseParSlug = new Map(
     synthese.parMetier.map((entree) => [entree.slug, entree.synthese]),
   );
@@ -49,16 +51,20 @@ export default async function ArtisansPage() {
 
         <section className="ra-radar ra-card mb-10 rounded-2xl p-6 sm:p-10">
           <span className="mb-4 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-            Aides par métier
+            Guides {annee} par métier · synthèse du {dateMaj}
           </span>
           <h1 className="ra-display mb-3 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">
-            Aides publiques pour artisans, regroupées par métier
+            Aides artisans {annee} par métier : montants et échéances
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Ces pages ne dupliquent pas les fiches Radar Aides : elles regroupent les dispositifs
-            déjà présents dans la base quand ils concernent réellement un métier. Le lien officiel
-            gratuit reste toujours accessible avant toute option payante, et Radar Aides ne garantit
-            ni l’éligibilité ni l’obtention d’une aide.
+            Chaque métier a un guide daté sur sa page : synthèse chiffrée, tableau des montants
+            publiés par la source et des dates limites aide par aide, méthode et limites
+            affichées, référence prête à citer pour les blogs et ressources artisans. Ces pages
+            ne dupliquent pas les fiches Radar Aides : elles regroupent les dispositifs déjà
+            présents dans la base quand ils concernent réellement un métier. Le lien officiel
+            gratuit reste toujours accessible avant toute option payante, et Radar Aides, site
+            privé d’information non officiel, ne garantit ni l’éligibilité ni l’obtention d’une
+            aide.
           </p>
           {selections.length > 0 && (
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -95,7 +101,7 @@ export default async function ArtisansPage() {
               return (
               <Link
                 key={metier.slug}
-                href={`/artisans/${metier.slug}`}
+                href={`/artisans/${metier.slug}#guide`}
                 className="ra-card group rounded-2xl border-t-4 border-t-blue-600 p-6 transition hover:-translate-y-0.5 hover:border-blue-300 sm:p-8"
               >
                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-700">
@@ -125,7 +131,7 @@ export default async function ArtisansPage() {
                   </p>
                 )}
                 <span className="mt-5 inline-flex text-sm font-bold text-blue-700">
-                  Voir les aides {metier.shortLabel} →
+                  Lire le guide {annee} {metier.shortLabel} : montants et échéances →
                 </span>
               </Link>
               );
