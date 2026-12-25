@@ -9,6 +9,13 @@ import {
   getSyntheseArtisans,
   getSyntheseMetier,
 } from '@/lib/artisans-server';
+import {
+  LIMITES_GUIDE,
+  METHODE_GUIDE,
+  anneeGuide,
+  guideMetier,
+  titreGuide,
+} from '@/lib/guides-metier';
 import { normalizeRegion, normalizeSector } from '@/lib/taxonomy';
 import SiteHeader from '@/components/SiteHeader';
 
@@ -56,13 +63,24 @@ export async function generateMetadata({
     };
   }
 
+  const syntheseDatee = await getSyntheseMetier(slug);
+  const dateGeneration = syntheseDatee
+    ? new Date(syntheseDatee.dateGeneration)
+    : new Date();
+  const titre = titreGuide(selection.metier, anneeGuide(dateGeneration));
+  const dateMaj = formatDateFr(dateGeneration.toISOString());
+  const description =
+    `${titre} : aides affichées avec montants publiés par la source, ` +
+    `dates limites et liens officiels gratuits. Synthèse datée du ${dateMaj}, ` +
+    `site privé d’information, non officiel, aucune éligibilité garantie.`;
+
   return {
-    title: selection.metier.title,
-    description: selection.metier.description,
+    title: titre,
+    description,
     alternates: { canonical: `/artisans/${selection.metier.slug}` },
     openGraph: {
-      title: `${selection.metier.title} | Radar Aides`,
-      description: selection.metier.description,
+      title: `${titre} | Radar Aides`,
+      description,
       url: `https://www.radaraides.fr/artisans/${selection.metier.slug}`,
       type: 'website',
       locale: 'fr_FR',
@@ -89,10 +107,14 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
   const echeancesGeneriques = (synthese?.prochainesEcheances ?? [])
     .filter((e) => e.perimetre === 'generique')
     .slice(0, 8);
+  const guide =
+    synthese && syntheseDatee
+      ? guideMetier(selection, synthese, new Date(syntheseDatee.dateGeneration))
+      : null;
   const { synthese: syntheseHub } = await getSyntheseArtisans();
   const autresMetiers = syntheseHub.parMetier.filter((entree) => entree.slug !== slug);
 
-  const jsonLd = {
+  const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
@@ -117,6 +139,22 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
     ],
   };
 
+  const guideJsonLd = guide
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: guide.titre,
+        description: guide.phraseCitable,
+        inLanguage: 'fr-FR',
+        isAccessibleForFree: true,
+        dateModified: syntheseDatee?.dateGeneration,
+        author: { '@type': 'Organization', name: 'Radar Aides' },
+        publisher: { '@type': 'Organization', name: 'Radar Aides' },
+        mainEntityOfPage: `https://www.radaraides.fr/artisans/${metier.slug}#guide`,
+      }
+    : null;
+  const jsonLd = guideJsonLd ? [breadcrumbJsonLd, guideJsonLd] : breadcrumbJsonLd;
+
   return (
     <div className="min-h-screen bg-[#f6f1e7] text-slate-900">
       <script
@@ -136,10 +174,12 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
 
         <section className="ra-radar ra-card mb-10 rounded-2xl p-6 sm:p-10">
           <span className="mb-4 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-            {displayed.length} aides affichées · {activityCount} liées à l’activité
+            Guide {guide?.annee ?? ''} · {displayed.length} aides affichées ·{' '}
+            {activityCount} liées à l’activité
+            {dateMaj ? ` · synthèse du ${dateMaj}` : ''}
           </span>
           <h1 className="ra-display mb-3 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">
-            {metier.title}
+            {guide ? guide.titre : metier.title}
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
             {metier.intro}
@@ -305,6 +345,193 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
                   ))}
                 </ul>
               </div>
+            </div>
+          </section>
+        )}
+
+        {guide && synthese && (
+          <section
+            id="guide"
+            aria-labelledby="guide-metier"
+            className="ra-card mb-12 scroll-mt-24 rounded-2xl p-6 sm:p-8"
+          >
+            <h2 id="guide-metier" className="ra-display mb-3 text-3xl font-bold">
+              Guide {guide.annee} : montants et échéances, aide par aide
+            </h2>
+            <p className="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+              {guide.phraseCitable} Le tableau ci-dessous reprend les{' '}
+              {synthese.affichees} aides affichées de cette page, triées par
+              échéance : montant tel que publié par la source, date limite
+              quand elle existe, lien officiel gratuit pour déposer. Aucun
+              montant n’est calculé ni garanti par Radar Aides, et aucune
+              éligibilité n’est promise : l’organisme décide.
+            </p>
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              Site privé d’information, non officiel. Dépôt gratuit auprès de
+              l’organisme.
+            </p>
+
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-blue-700">
+                    <th scope="col" className="py-2 pr-4 font-bold">Aide</th>
+                    <th scope="col" className="py-2 pr-4 font-bold">
+                      Montant publié par la source
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-bold">Échéance</th>
+                    <th scope="col" className="py-2 pr-4 font-bold">Région</th>
+                    <th scope="col" className="py-2 font-bold">Dépôt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {guide.lignes.map(({ aide, perimetre, montant, echeance }) => (
+                    <tr key={aide.id} className="align-top">
+                      <td className="py-3 pr-4">
+                        <Link
+                          href={`/aide/${aide.slug}`}
+                          className="font-bold leading-snug text-slate-900 hover:text-blue-700"
+                        >
+                          {cleanText(aide.titre_seo)}
+                        </Link>
+                        <span className="mt-1 block text-[11px] font-semibold text-slate-500">
+                          {perimetre === 'activite'
+                            ? 'Liée à l’activité'
+                            : 'Aide entreprise générique'}
+                          {' · '}
+                          {normalizeSector(aide.secteur)}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4">
+                        {montant ? (
+                          <span className="font-semibold text-emerald-700">
+                            {montant}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">
+                            Non résumé dans la fiche : à vérifier sur le site
+                            officiel
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4">
+                        {echeance.type === 'ferme' && (
+                          <span
+                            className={`inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${
+                              echeance.joursRestants <= 30
+                                ? 'bg-red-50 text-red-700'
+                                : echeance.joursRestants <= 90
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            Ferme le {formatDateFr(echeance.dateLimite)} (J-
+                            {echeance.joursRestants})
+                          </span>
+                        )}
+                        {echeance.type === 'a_venir' && (
+                          <span className="inline-flex rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
+                            À venir
+                            {echeance.dateOuverture
+                              ? ` · ouvre le ${formatDateFr(echeance.dateOuverture)}`
+                              : ''}
+                            {echeance.dateLimite
+                              ? ` · ferme le ${formatDateFr(echeance.dateLimite)}`
+                              : ''}
+                          </span>
+                        )}
+                        {echeance.type === 'sans_date_limite' && (
+                          <span className="text-slate-500">
+                            Pas de date limite publiée (ne veut pas dire aide
+                            permanente)
+                          </span>
+                        )}
+                        {echeance.type === 'date_depassee' && (
+                          <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                            Date limite du {formatDateFr(echeance.dateLimite)}{' '}
+                            dépassée : à revérifier sur le site officiel
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-slate-600">
+                        {normalizeRegion(aide.region)}
+                      </td>
+                      <td className="py-3">
+                        {aide.lien_officiel ? (
+                          <a
+                            href={aide.lien_officiel}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-emerald-700 hover:underline"
+                          >
+                            Site officiel (gratuit) ↗
+                          </a>
+                        ) : (
+                          <span className="text-slate-500">
+                            Lien officiel sur la fiche
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+              Périmètre du tableau : les {synthese.affichees} aides affichées
+              de cette page (sélection plafonnée). La sélection complète du
+              métier compte {synthese.activite} aides liées à l’activité ;
+              les compteurs d’échéances de la synthèse ci-dessus portent sur
+              cette sélection complète. Toutes les dates du catalogue :{' '}
+              <Link
+                href="/echeances"
+                className="font-semibold text-blue-700 hover:underline"
+              >
+                aides qui ferment bientôt
+              </Link>
+              .
+            </p>
+
+            <div className="mt-8 grid gap-8 md:grid-cols-2">
+              <div>
+                <h3 className="mb-3 text-lg font-extrabold">
+                  Méthode : d’où viennent ces chiffres
+                </h3>
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+                  {METHODE_GUIDE.map((ligne) => (
+                    <li key={ligne}>{ligne}</li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  Détail complet :{' '}
+                  <Link
+                    href="/methode"
+                    className="font-semibold text-blue-700 hover:underline"
+                  >
+                    notre méthode de vérification
+                  </Link>
+                  .
+                </p>
+              </div>
+              <div>
+                <h3 className="mb-3 text-lg font-extrabold">
+                  Limites à connaître avant de déposer
+                </h3>
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+                  {LIMITES_GUIDE.map((ligne) => (
+                    <li key={ligne}>{ligne}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-8 rounded-xl bg-slate-50 p-4">
+              <h3 className="mb-2 text-sm font-extrabold">
+                Citer ce guide (blog, article, ressource)
+              </h3>
+              <p className="text-sm leading-relaxed text-slate-600">
+                {guide.citation}
+              </p>
             </div>
           </section>
         )}
