@@ -89,7 +89,10 @@ export default async function EcheancesPage() {
 
   const maintenant = new Date();
   const aides = await getCatalogueAides();
-  const synthese = syntheseEcheances(aides, maintenant);
+  const synthese = syntheseEcheances(aides, maintenant, {
+    secteur: normalizeSector,
+    region: normalizeRegion,
+  });
   const dateMaj = formatDateFr(maintenant.toISOString());
   const partSansDate =
     synthese.ouvertesTotal > 0
@@ -173,9 +176,9 @@ export default async function EcheancesPage() {
                   Par secteur
                 </h3>
                 <ul className="space-y-1 text-sm text-slate-700">
-                  {synthese.parSecteur.slice(0, 8).map(({ secteur, count }) => (
+                  {synthese.parSecteur.map(({ secteur, count }) => (
                     <li key={secteur} className="flex justify-between gap-4">
-                      <span>{normalizeSector(secteur)}</span>
+                      <span>{secteur}</span>
                       <strong>{count}</strong>
                     </li>
                   ))}
@@ -186,9 +189,9 @@ export default async function EcheancesPage() {
                   Par région
                 </h3>
                 <ul className="space-y-1 text-sm text-slate-700">
-                  {synthese.parRegion.slice(0, 8).map(({ region, count }) => (
+                  {synthese.parRegion.map(({ region, count }) => (
                     <li key={region} className="flex justify-between gap-4">
-                      <span>{normalizeRegion(region)}</span>
+                      <span>{region}</span>
                       <strong>{count}</strong>
                     </li>
                   ))}

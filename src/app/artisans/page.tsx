@@ -45,10 +45,10 @@ export default async function ArtisansPage() {
             ni l’éligibilité ni l’obtention d’une aide.
           </p>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Une échéance proche ? La page{}
+            Une échéance proche ? La page{' '}
             <Link href="/echeances" className="font-semibold text-blue-700 hover:underline">
               aides qui ferment bientôt
-            </Link>{}
+            </Link>{' '}
             liste les dates limites à venir, mise à jour chaque jour.
           </p>
         </section>

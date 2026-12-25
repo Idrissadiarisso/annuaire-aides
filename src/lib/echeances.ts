@@ -43,7 +43,19 @@ export function joursRestants(dateLimite: string | null, maintenant: Date): numb
   return Math.round((debutJour(limite) - debutJour(maintenant)) / JOUR_MS);
 }
 
-export function syntheseEcheances(aides: Aide[], maintenant = new Date()): SyntheseEcheances {
+export interface NormaliseursEcheances {
+  secteur: (valeur: string | null) => string;
+  region: (valeur: string | null) => string;
+}
+
+export function syntheseEcheances(
+  aides: Aide[],
+  maintenant = new Date(),
+  normaliseurs: NormaliseursEcheances = {
+    secteur: (valeur) => valeur?.trim() || 'Non précisé',
+    region: (valeur) => valeur?.trim() || 'Non précisé',
+  },
+): SyntheseEcheances {
   const disponibles = aides.filter(estDisponible);
   const ouvertes = disponibles.filter((aide) => aide.statut === 'ouverte');
 
@@ -83,7 +95,16 @@ export function syntheseEcheances(aides: Aide[], maintenant = new Date()): Synth
       (aide) => joursRestants(aide.date_limite, maintenant) === null,
     ).length,
     ouvertesTotal: ouvertes.length,
-    parSecteur: compter((aide) => aide.secteur).map(({ nom, count }) => ({ secteur: nom, count })),
-    parRegion: compter((aide) => aide.region).map(({ nom, count }) => ({ region: nom, count })),
+    // Regroupement sur les libellés normalisés affichés : les champs
+    // libres de la source (« Environnement », « Énergie »…) convergent
+    // vers un seul libellé, sans doublon, somme = total90Jours.
+    parSecteur: compter((aide) => normaliseurs.secteur(aide.secteur)).map(({ nom, count }) => ({
+      secteur: nom,
+      count,
+    })),
+    parRegion: compter((aide) => normaliseurs.region(aide.region)).map(({ nom, count }) => ({
+      region: nom,
+      count,
+    })),
   };
 }

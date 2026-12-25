@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { syntheseEcheances, joursRestants } from '../src/lib/echeances.ts';
 import type { Aide } from '../src/lib/supabase.ts';
+import { normalizeRegion, normalizeSector } from '../src/lib/taxonomy.ts';
 
 function aide(partiel: Partial<Aide>): Aide {
   return {
@@ -60,4 +61,38 @@ test('échéances : garde-fous page, quota et sitemap', () => {
   assert.doesNotMatch(page, /39 €|Commander/);
   const sitemap = readFileSync(new URL('../src/app/sitemap.ts', import.meta.url), 'utf8');
   assert.match(sitemap, /\/echeances/);
+});
+
+test('échéances : répartition regroupée par libellé normalisé, sommes = total 90 jours', () => {
+  const synthese = syntheseEcheances(
+    [
+      aide({ id: 1, slug: 'a', date_limite: '2027-01-10', secteur: 'Environnement', region: 'National' }),
+      aide({ id: 2, slug: 'b', date_limite: '2027-01-12', secteur: 'Énergie', region: 'France entière' }),
+      aide({ id: 3, slug: 'c', date_limite: '2027-02-01', secteur: 'Transition écologique', region: 'Rhône-Méditerranée et Corse' }),
+      aide({ id: 4, slug: 'd', date_limite: '2027-02-05', secteur: 'Culture', region: 'Outre-Mer et Corse' }),
+      aide({ id: 5, slug: 'e', date_limite: '2027-03-01', secteur: 'BTP', region: 'Bretagne' }),
+    ],
+    maintenant,
+    { secteur: normalizeSector, region: normalizeRegion },
+  );
+  assert.equal(synthese.total90Jours, 5);
+  // Un seul libellé par secteur/région normalisés, pas de doublon d'affichage.
+  assert.equal(new Set(synthese.parSecteur.map((s) => s.secteur)).size, synthese.parSecteur.length);
+  assert.equal(new Set(synthese.parRegion.map((r) => r.region)).size, synthese.parRegion.length);
+  assert.deepEqual(synthese.parSecteur[0], { secteur: 'Transition écologique, eau & énergie', count: 3 });
+  assert.deepEqual(synthese.parRegion[0], { region: 'France entière', count: 2 });
+  assert.deepEqual(
+    synthese.parRegion.find((r) => r.region === 'Multi-régions'),
+    { region: 'Multi-régions', count: 2 },
+  );
+  // Sommes égales au total, tri décroissant.
+  assert.equal(synthese.parSecteur.reduce((n, s) => n + s.count, 0), synthese.total90Jours);
+  assert.equal(synthese.parRegion.reduce((n, r) => n + r.count, 0), synthese.total90Jours);
+  for (const liste of [synthese.parSecteur, synthese.parRegion]) {
+    const counts = liste.map((x) => x.count);
+    assert.deepEqual(counts, [...counts].sort((a, b) => b - a));
+  }
+  // La page affiche la répartition complète, sans troncature qui fausse les sommes.
+  const page = readFileSync(new URL('../src/app/echeances/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /parSecteur\.slice|parRegion\.slice/);
 });
