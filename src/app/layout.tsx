@@ -100,6 +100,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <p className="ra-kicker text-amber-200">Explorer</p>
               <Link href="/" className="block hover:text-white hover:underline">Toutes les aides</Link>
               <Link href="/artisans" className="block hover:text-white hover:underline">Aides par métier</Link>
+              <Link href="/echeances" className="block hover:text-white hover:underline">Aides qui ferment bientôt</Link>
+              <Link href="/barometre" className="block hover:text-white hover:underline">Baromètre des aides</Link>
               {qualifiedMetiers.map(({ metier }) => (
                 <Link key={metier.slug} href={`/artisans/${metier.slug}`} className="block hover:text-white hover:underline">
                   {metier.label}
