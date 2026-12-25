@@ -153,6 +153,12 @@ export default async function EcheancesPage() {
             >
               Aides par métier →
             </Link>
+            <Link
+              href="/barometre"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-blue-700 hover:border-blue-300"
+            >
+              Baromètre mensuel →
+            </Link>
           </div>
           <p className="mt-4 text-xs text-slate-500">
             Site privé d’information, non officiel. Dépôt gratuit auprès de l’organisme.

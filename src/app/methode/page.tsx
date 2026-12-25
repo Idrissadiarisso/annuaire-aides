@@ -75,6 +75,19 @@ export default function MethodePage() {
           </ul>
         </section>
         <section className="space-y-2">
+          <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Les chiffres publics du catalogue</h2>
+          <p>
+            Notre{' '}
+            <Link href="/barometre" className="font-medium text-blue-700 hover:underline">baromètre mensuel</Link>{' '}
+            publie la synthèse datée du catalogue (aides ouvertes, à venir, échéances,
+            répartitions par secteur et par région), calculée depuis les mêmes données
+            que les fiches, fiches introuvables et clôturées comptées dans le total.
+            La page{' '}
+            <Link href="/echeances" className="font-medium text-blue-700 hover:underline">échéances</Link>{' '}
+            liste les aides ouvertes qui ferment bientôt, date par date.
+          </p>
+        </section>
+        <section className="space-y-2">
           <h2 className="ra-display pt-3 text-2xl font-bold text-slate-900">Signaler une erreur</h2>
           <p>
             Une fiche fausse, un lien officiel mort, une date dépassée ? Voir la{' '}
