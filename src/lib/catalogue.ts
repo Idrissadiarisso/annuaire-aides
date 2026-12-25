@@ -19,7 +19,7 @@ import { supabase, AIDE_LIST_COLUMNS, type Aide } from './supabase';
  */
 export async function getCatalogueAides(): Promise<Aide[]> {
   'use cache';
-  cacheLife('days'); // 1 régénération/jour : à 5 min, les 854 fiches crawlées brûlaient le quota ISR gratuit Vercel (75 % le 23/12).
+  cacheLife('weeks'); // 1 régénération/semaine : à 5 min, les 854 fiches crawlées brûlaient le quota ISR gratuit Vercel (75 % le 23/12).
 
   const { data, error } = await supabase
     .from('aides')
