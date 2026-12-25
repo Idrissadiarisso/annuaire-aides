@@ -54,6 +54,12 @@ test('échéances : horizons 7/30/90, tri par date, mortes et passées exclues',
 test('échéances : garde-fous page, quota et sitemap', () => {
   const page = readFileSync(new URL('../src/app/echeances/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /cacheLife\('days'\)/);
+  assert.match(page, /Plus que/);
+  const catalogue = readFileSync(new URL('../src/lib/catalogue.ts', import.meta.url), 'utf8');
+  assert.match(catalogue, /cacheLife\('days'\)/);
+  const fiche = readFileSync(new URL('../src/app/aide/[slug]/page.tsx', import.meta.url), 'utf8');
+  assert.match(fiche, /cacheLife\('weeks'\)/);
+  assert.doesNotMatch(fiche, /cacheLife\('days'\)/);
   assert.doesNotMatch(page, /revalidate:\s*300|select\('\*'\)/);
   assert.match(page, /getCatalogueAides/);
   assert.match(page, /Site privé d’information, non officiel/);

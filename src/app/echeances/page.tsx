@@ -30,19 +30,15 @@ function cleanText(value?: string | null): string {
 }
 
 function CarteEcheance({ aide, maintenant }: { aide: Aide; maintenant: Date }) {
-  const jours = joursRestants(aide.date_limite, maintenant);
   const dateLimite = formatDateFr(aide.date_limite);
+  const jours = joursRestants(aide.date_limite, maintenant);
   const montant = cleanText(aide.montant_resume);
   return (
     <article className="ra-card flex h-full flex-col justify-between rounded-2xl border-t-4 border-t-emerald-600 p-6 transition hover:-translate-y-0.5 hover:border-emerald-300">
       <div>
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex rounded-md bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700">
-            {jours === 0
-              ? 'Dernier jour'
-              : jours === 1
-                ? 'Plus que 1 jour'
-                : `Plus que ${jours} jours`}
+            {jours !== null ? `Plus que ${jours} jour${jours > 1 ? 's' : ''} · ferme le ${dateLimite}` : `Ferme le ${dateLimite}`}
           </span>
           <span className="inline-flex max-w-[170px] truncate rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
             {normalizeRegion(aide.region)}
@@ -85,7 +81,7 @@ function CarteEcheance({ aide, maintenant }: { aide: Aide; maintenant: Date }) {
 
 export default async function EcheancesPage() {
   'use cache';
-  cacheLife('days'); // 1 régénération/jour, comme le catalogue : protéger le quota ISR gratuit Vercel.
+  cacheLife('days'); // Quotidien : compte à rebours des échéances toujours juste, 1 seule page.
 
   const maintenant = new Date();
   const aides = await getCatalogueAides();
@@ -120,7 +116,7 @@ export default async function EcheancesPage() {
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
             Au {dateMaj}, <strong>{synthese.total30Jours} aides ouvertes</strong> de notre
             catalogue ferment sous 30 jours, et {synthese.total90Jours} sous 90 jours. Cette
-            liste est triée par date limite, mise à jour chaque jour à partir des données{' '}
+            liste est triée par date limite, régénérée chaque jour à partir des données{' '}
             <a
               href="https://aides-territoires.beta.gouv.fr/"
               target="_blank"

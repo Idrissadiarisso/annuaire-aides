@@ -1,7 +1,8 @@
-﻿import { Suspense } from 'react';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { supabase, Aide, AIDE_LIST_COLUMNS, estAideDisponible } from '@/lib/supabase';
+import { supabase, Aide, estAideDisponible } from '@/lib/supabase';
+import { getCatalogueAides } from '@/lib/catalogue';
 import {
   normalizeRegion,
   normalizeSector,
@@ -137,14 +138,9 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
     }
     allMatchingAides = (data as Aide[] | null) || [];
   } else {
-    const { data, error } = await supabase
-      .from('aides')
-      .select(AIDE_LIST_COLUMNS)
-      .order('created_at', { ascending: false });
-    if (error) {
-      console.error('Erreur chargement aides:', error);
-    }
-    allMatchingAides = (data as Aide[] | null) || [];
+    // Catalogue partagé en cache quotidien : avant, chaque visite de
+    // l'accueil rechargeait les ~860 fiches depuis Supabase (egress).
+    allMatchingAides = await getCatalogueAides();
   }
 
   // Fiches clôturées ou introuvables sur la source : exclues des listes
@@ -166,13 +162,11 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
   // Sélection variée de fiches d'aides pour renforcer le maillage interne
   const featuredAides = allMatchingAides.slice(0, 6);
 
-  const { data: filtersData } = await supabase
-    .from('aides')
-    .select('region, secteur');
+  const filtersData = allMatchingAides;
 
   const regions = Array.from(
     new Set(
-      filtersData?.map((i) => normalizeRegion(i.region)).filter(Boolean)
+      filtersData.map((i) => normalizeRegion(i.region)).filter(Boolean)
     )
   ).sort();
   const secteurs = Array.from(
