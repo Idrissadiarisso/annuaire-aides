@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ArtisanAideCard from '@/components/ArtisanAideCard';
-import DossierOfferModal from '@/components/DossierOfferModal';
 import EmailAlertsPanel from '@/components/EmailAlertsPanel';
 import {
   getArtisanSelection,
@@ -99,11 +98,15 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
   }
 
   const { metier, activity, generic, displayed, activityCount } = selection;
-  const dossierExample = activity[0]?.aide ?? displayed[0]?.aide;
   const syntheseDatee = await getSyntheseMetier(slug);
   const synthese = syntheseDatee?.synthese;
   const dateMaj = syntheseDatee ? formatDateFr(syntheseDatee.dateGeneration) : null;
-  const echeancesAffichees = synthese?.prochainesEcheances.slice(0, 8) ?? [];
+  const echeancesActivite = (synthese?.prochainesEcheances ?? [])
+    .filter((e) => e.perimetre === 'activite')
+    .slice(0, 8);
+  const echeancesGeneriques = (synthese?.prochainesEcheances ?? [])
+    .filter((e) => e.perimetre === 'generique')
+    .slice(0, 8);
   const guide =
     synthese && syntheseDatee
       ? guideMetier(selection, synthese, new Date(syntheseDatee.dateGeneration))
@@ -198,14 +201,21 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
               {synthese.aVenirAffichees > 0
                 ? `, ${synthese.aVenirAffichees} à venir`
                 : ''}
-              ). La sélection complète du métier compte {synthese.activite} aide
-              {synthese.activite > 1 ? 's' : ''} liée{synthese.activite > 1 ? 's' : ''} à
-              l’activité. Dans cette sélection
-              complète, {synthese.echeances30Jours} aide
-              {synthese.echeances30Jours > 1 ? 's' : ''} ouverte
-              {synthese.echeances30Jours > 1 ? 's' : ''} ferme
-              {synthese.echeances30Jours > 1 ? 'nt' : ''} sous 30 jours et{' '}
-              {synthese.echeances90Jours} sous 90 jours. Parmi les aides affichées,{' '}
+              ), dont {synthese.generiquesAffichees} aide
+              {synthese.generiquesAffichees > 1 ? 's' : ''} entreprise générique
+              {synthese.generiquesAffichees > 1 ? 's' : ''} non spécifique
+              {synthese.generiquesAffichees > 1 ? 's' : ''} au métier. La sélection
+              complète liée à l’activité compte {synthese.activite} aide
+              {synthese.activite > 1 ? 's' : ''} : parmi elles,{' '}
+              {synthese.echeancesActivite30Jours} ouverte
+              {synthese.echeancesActivite30Jours > 1 ? 's' : ''} ferme
+              {synthese.echeancesActivite30Jours > 1 ? 'nt' : ''} sous 30 jours et{' '}
+              {synthese.echeancesActivite90Jours} sous 90 jours. Séparément, les aides
+              entreprise génériques de la sélection comptent{' '}
+              {synthese.echeancesGeneriques30Jours} échéance
+              {synthese.echeancesGeneriques30Jours > 1 ? 's' : ''} sous 30 jours et{' '}
+              {synthese.echeancesGeneriques90Jours} sous 90 jours : ce ne sont pas des
+              aides propres au métier. Parmi les aides affichées,{' '}
               {synthese.avecMontantAffichees} publie
               {synthese.avecMontantAffichees > 1 ? 'nt' : ''} un résumé de montant et{' '}
               {synthese.ouvertesSansDateLimiteAffichees} aide
@@ -217,82 +227,83 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
             </p>
 
             <h3 className="mb-3 mt-8 text-lg font-extrabold">
-              Échéances proches du métier (sous 90 jours)
+              Échéances liées à l’activité (sous 90 jours) : {synthese.echeancesActivite90Jours}
             </h3>
-            {echeancesAffichees.length > 0 ? (
-              <>
-                <ul className="divide-y divide-slate-100">
-                  {echeancesAffichees.map(({ aide, joursRestants, perimetre }) => {
-                    const dateLimite = formatDateFr(aide.date_limite);
-                    const montant = cleanText(aide.montant_resume);
-                    return (
-                      <li key={aide.id} className="py-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${
-                              joursRestants <= 30
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-amber-50 text-amber-800'
-                            }`}
-                          >
-                            Ferme le {dateLimite}
-                          </span>
-                          <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                            {perimetre === 'activite'
-                              ? 'Liée à l’activité'
-                              : 'Aide entreprise'}
-                          </span>
-                          <span className="text-[11px] font-semibold text-slate-500">
-                            {normalizeRegion(aide.region)} · {normalizeSector(aide.secteur)}
-                          </span>
-                        </div>
-                        <p className="mt-2 font-bold leading-snug text-slate-900">
-                          <Link href={`/aide/${aide.slug}`} className="hover:text-blue-700">
-                            {cleanText(aide.titre_seo)}
-                          </Link>
-                        </p>
-                        {montant ? (
-                          <p className="mt-1 line-clamp-2 text-sm font-semibold text-emerald-700">
-                            {montant}
-                          </p>
-                        ) : (
-                          <p className="mt-1 text-sm text-slate-500">
-                            Montant non résumé dans la fiche : à vérifier sur le site
-                            officiel.
-                          </p>
-                        )}
-                        <p className="mt-2 flex flex-wrap gap-3 text-sm font-bold">
-                          <Link href={`/aide/${aide.slug}`} className="text-blue-700 hover:underline">
-                            Voir la fiche →
-                          </Link>
-                          {aide.lien_officiel ? (
-                            <a
-                              href={aide.lien_officiel}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-emerald-700 hover:underline"
-                            >
-                              Site officiel (gratuit) ↗
-                            </a>
-                          ) : null}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {synthese.echeances90Jours > echeancesAffichees.length && (
-                  <p className="mt-2 text-sm text-slate-600">
-                    Les {echeancesAffichees.length} plus proches sur{' '}
-                    {synthese.echeances90Jours} échéances sous 90 jours, triées par date
-                    limite.
-                  </p>
-                )}
-              </>
+            {echeancesActivite.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {echeancesActivite.map(({ aide, joursRestants }) => (
+                    <li key={aide.id} className="py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${joursRestants <= 30 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                          Ferme le {formatDateFr(aide.date_limite)}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {normalizeRegion(aide.region)} · {normalizeSector(aide.secteur)}
+                        </span>
+                      </div>
+                      <p className="mt-2 font-bold leading-snug text-slate-900">
+                        <Link href={`/aide/${aide.slug}`} className="hover:text-blue-700">{cleanText(aide.titre_seo)}</Link>
+                      </p>
+                      {cleanText(aide.montant_resume) ? (
+                        <p className="mt-1 line-clamp-2 text-sm font-semibold text-emerald-700">{cleanText(aide.montant_resume)}</p>
+                      ) : (
+                        <p className="mt-1 text-sm text-slate-500">Montant non résumé dans la fiche : à vérifier sur le site officiel.</p>
+                      )}
+                      <p className="mt-2 flex flex-wrap gap-3 text-sm font-bold">
+                        <Link href={`/aide/${aide.slug}`} className="text-blue-700 hover:underline">Voir la fiche →</Link>
+                        {aide.lien_officiel ? (
+                          <a href={aide.lien_officiel} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">Site officiel (gratuit) ↗</a>
+                        ) : null}
+                      </p>
+                    </li>
+                ))}
+              </ul>
             ) : (
               <p className="text-sm leading-relaxed text-slate-600">
-                Aucune aide ouverte de la sélection complète de ce métier ne ferme sous
-                90 jours au {dateMaj}. Les dates limites connues restent indiquées sur
-                chaque fiche ci-dessous.
+                Aucune aide ouverte liée à l’activité de ce métier ne ferme sous 90 jours
+                au {dateMaj}.
+              </p>
+            )}
+            <h3 className="mb-3 mt-8 text-lg font-extrabold">
+              Échéances des aides entreprise génériques (sous 90 jours) : {synthese.echeancesGeneriques90Jours}
+            </h3>
+            <p className="mb-2 text-sm leading-relaxed text-slate-600">
+              Ces aides ne sont pas spécifiques au métier : elles sont listées séparément
+              pour ne pas les confondre avec les échéances liées à l’activité ci-dessus.
+            </p>
+            {echeancesGeneriques.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {echeancesGeneriques.map(({ aide, joursRestants }) => (
+                    <li key={aide.id} className="py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${joursRestants <= 30 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                          Ferme le {formatDateFr(aide.date_limite)}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {normalizeRegion(aide.region)} · {normalizeSector(aide.secteur)}
+                        </span>
+                      </div>
+                      <p className="mt-2 font-bold leading-snug text-slate-900">
+                        <Link href={`/aide/${aide.slug}`} className="hover:text-blue-700">{cleanText(aide.titre_seo)}</Link>
+                      </p>
+                      {cleanText(aide.montant_resume) ? (
+                        <p className="mt-1 line-clamp-2 text-sm font-semibold text-emerald-700">{cleanText(aide.montant_resume)}</p>
+                      ) : (
+                        <p className="mt-1 text-sm text-slate-500">Montant non résumé dans la fiche : à vérifier sur le site officiel.</p>
+                      )}
+                      <p className="mt-2 flex flex-wrap gap-3 text-sm font-bold">
+                        <Link href={`/aide/${aide.slug}`} className="text-blue-700 hover:underline">Voir la fiche →</Link>
+                        {aide.lien_officiel ? (
+                          <a href={aide.lien_officiel} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">Site officiel (gratuit) ↗</a>
+                        ) : null}
+                      </p>
+                    </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm leading-relaxed text-slate-600">
+                Aucune aide entreprise générique ouverte de la sélection ne ferme sous
+                90 jours au {dateMaj}.
               </p>
             )}
             <p className="mt-4 text-sm leading-relaxed text-slate-600">
@@ -578,25 +589,6 @@ export default async function ArtisanMetierPage({ params }: { params: PageParams
             />
           </div>
         </section>
-
-        {dossierExample && (
-          <section aria-labelledby="dossier-aide" className="mb-12">
-            <h2 id="dossier-aide" className="sr-only">
-              Préparer un dossier d’aide
-            </h2>
-            <p className="mb-2 text-sm leading-relaxed text-slate-600">
-              Exemple à partir de la première aide de cette sélection. Vous pouvez aussi ouvrir
-              n’importe quelle fiche ci-dessus pour préparer son dossier.
-            </p>
-            <DossierOfferModal
-              aideTitre={dossierExample.titre_seo}
-              aideSlug={dossierExample.slug}
-              regionLabel={dossierExample.region}
-              secteurLabel={dossierExample.secteur}
-              lienOfficiel={dossierExample.lien_officiel}
-            />
-          </section>
-        )}
 
         {autresMetiers.length > 0 && (
           <nav aria-label="Autres métiers" className="ra-card mb-12 rounded-2xl p-6 sm:p-8">
