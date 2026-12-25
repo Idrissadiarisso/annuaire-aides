@@ -489,6 +489,7 @@ async function AidesExplorer({ searchParams }: { searchParams: SearchParams }) {
             <h2 className="text-xl font-extrabold">Ne ratez plus une aide pour votre activité</h2>
             <p className="mt-2 text-sm text-blue-100 leading-relaxed">Alertes gratuites pour artisans, commerçants, créateurs et repreneurs. Confirmation par e-mail, désinscription en un clic.</p>
             <Link href="/artisans" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50">Voir les aides par métier →</Link>
+            <Link href="/echeances" className="ml-3 mt-4 inline-flex rounded-xl border border-white/40 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10">Aides qui ferment bientôt →</Link>
           </div>
           <div className="ra-card rounded-2xl p-6 sm:p-8"><EmailAlertsPanel /></div>
         </div>
