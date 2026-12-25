@@ -6,6 +6,7 @@ import { Aide, estAideDisponible } from '@/lib/supabase';
 import { getCatalogueAides, MAX_CARTES_LISTE } from '@/lib/catalogue';
 import {
   CANONICAL_SECTORS,
+  categorieVideADeindexer,
   getSectorEditorial,
   normalizeRegion,
   normalizeSector,
@@ -106,12 +107,24 @@ export async function generateMetadata({
     return { title: 'Secteur introuvable' };
   }
 
+  // Même règle que les régions : secteur canonique sans aide
+  // disponible = page accessible mais noindex, hors sitemap.
+  // Aucun secteur vide au 2026-12-25, la règle protège la suite.
+  const catalogue = await getCatalogueAides();
+  const nbDisponibles = catalogue.filter(
+    (aide) =>
+      estAideDisponible(aide) && normalizeSector(aide.secteur) === secteur
+  ).length;
+
   return {
     title: `Aides financières — ${secteur}`,
     description: `Consultez les subventions, prêts et aides publiques dédiés au secteur ${secteur} sur Radar Aides.`,
     alternates: {
       canonical: `/secteur/${toCategorySlug(secteur)}`,
     },
+    ...(categorieVideADeindexer(nbDisponibles, catalogue.length)
+      ? { robots: { index: false, follow: true } }
+      : {}),
   };
 }
 
